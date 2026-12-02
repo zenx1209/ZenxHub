@@ -1,7 +1,6 @@
 -- ZENXHUB
 
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
@@ -9,7 +8,6 @@ local Camera = workspace.CurrentCamera
 
 local FlyEnabled = false
 local FlySpeed = 50
-local Vertical = 0
 local Connection
 local BV, BG
 
@@ -44,7 +42,7 @@ local function drag(obj, handle)
         end
     end)
 
-    UIS.InputChanged:Connect(function(input)
+    game:GetService("UserInputService").InputChanged:Connect(function(input)
         if active and (
             input.UserInputType == Enum.UserInputType.Touch
             or input.UserInputType == Enum.UserInputType.MouseMovement
@@ -57,7 +55,7 @@ local function drag(obj, handle)
         end
     end)
 
-    UIS.InputEnded:Connect(function(input)
+    game:GetService("UserInputService").InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1 then
             active = false
@@ -137,92 +135,7 @@ SpeedBox.Font = Enum.Font.GothamBold
 SpeedBox.Parent = Main
 corner(SpeedBox,7)
 
--- ANALOG
-local Analog = Instance.new("Frame")
-Analog.Name = "FlyAnalog"
-Analog.Size = UDim2.fromOffset(110,110)
-Analog.Position = UDim2.new(1,-145,1,-180)
-Analog.BackgroundColor3 = Color3.fromRGB(20,20,20)
-Analog.BackgroundTransparency = 0.2
-Analog.Parent = GUI
-corner(Analog,100)
-outline(Analog)
-
-local Knob = Instance.new("Frame")
-Knob.Size = UDim2.fromOffset(46,46)
-Knob.Position = UDim2.new(0.5,-23,0.5,-23)
-Knob.BackgroundColor3 = Color3.fromRGB(190,140,255)
-Knob.Parent = Analog
-corner(Knob,100)
-
-local Hint = Instance.new("TextLabel")
-Hint.Size = UDim2.new(1,0,0,20)
-Hint.Position = UDim2.new(0,0,0,-22)
-Hint.BackgroundTransparency = 1
-Hint.Text = "FLY UP / DOWN"
-Hint.TextColor3 = Color3.new(1,1,1)
-Hint.Font = Enum.Font.GothamBold
-Hint.TextSize = 11
-Hint.Parent = Analog
-
--- ANALOG INPUT
-local activeTouch
-local mouseActive = false
-local radius = 32
-
-local function updateAnalog(position)
-    local center = Analog.AbsolutePosition + Analog.AbsoluteSize/2
-
-    local delta = Vector2.new(
-        position.X-center.X,
-        position.Y-center.Y
-    )
-
-    if delta.Magnitude > radius then
-        delta = delta.Unit * radius
-    end
-
-    Knob.Position = UDim2.new(
-        0.5,delta.X-23,
-        0.5,delta.Y-23
-    )
-
-    Vertical = math.clamp(-delta.Y/radius,-1,1)
-end
-
-Analog.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch then
-        activeTouch = input
-        updateAnalog(input.Position)
-    elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-        mouseActive = true
-        updateAnalog(input.Position)
-    end
-end)
-
-UIS.InputChanged:Connect(function(input)
-    if activeTouch and input == activeTouch then
-        updateAnalog(input.Position)
-    elseif mouseActive and input.UserInputType == Enum.UserInputType.MouseMovement then
-        updateAnalog(input.Position)
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input == activeTouch then
-        activeTouch = nil
-        Vertical = 0
-    elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-        mouseActive = false
-        Vertical = 0
-    end
-
-    if not activeTouch and not mouseActive then
-        Knob.Position = UDim2.new(0.5,-23,0.5,-23)
-    end
-end)
-
--- FLY SYSTEM
+-- FLY SYSTEM (IKUT ARAH KAMERA)
 local function stopFly()
     FlyEnabled = false
 
@@ -267,11 +180,21 @@ local function startFly()
             return
         end
 
-        BV.Velocity =
-            hum.MoveDirection * FlySpeed
-            + Vector3.new(0,Vertical*FlySpeed,0)
+        local cam = workspace.CurrentCamera
+        local move = hum.MoveDirection
 
-        BG.CFrame = Camera.CFrame
+        if move.Magnitude > 0 then
+            local verticalSpeed = cam.CFrame.LookVector.Y * FlySpeed
+            BV.Velocity = Vector3.new(
+                move.X * FlySpeed,
+                verticalSpeed,
+                move.Z * FlySpeed
+            )
+        else
+            BV.Velocity = Vector3.zero
+        end
+
+        BG.CFrame = cam.CFrame
     end)
 end
 
