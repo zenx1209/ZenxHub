@@ -1,5 +1,4 @@
 -- ZENXHUB
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
@@ -10,7 +9,6 @@ local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 
 local FirebaseUrl = "https://zenxhub-chat-default-rtdb.asia-southeast1.firebasedatabase.app"
-
 local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local playerGui = Player:WaitForChild("PlayerGui")
 
@@ -46,6 +44,10 @@ local NoclipEnabled = false
 local NoclipConn
 local SavedCanCollide = {}
 
+local SmoothTpSpeed = 250
+local ActiveTween
+local TweenCancelled = false
+
 local AutoSummitEnabled = false
 local AutoSummitThread
 local StepDelay = 1.5
@@ -76,7 +78,7 @@ local RawSummitComponents = {
 	{-5393.33642578125,624.3870849609375,-6665.1875,0.018579894676804544,0.047845881432294849,-0.998681902885437,0.000006506085810542572,0.9988543391227722,0.047854263335466388,0.9998273849487305,-0.0008956246892921627,0.01855829730629921},
 	{-4750.18408203125,884.9237670898438,-6740.998046875,0.9999522566795349,0.0006958511658012867,-0.009744152426719666,-0.0000010577139164524852,0.997467577457428,0.07112278789281845,0.00976896658539772,-0.07111938297748566,0.9974199533462524},
 	{-4713.2490234375,909.9970092773438,-7437.17431640625,0.9975919127464294,-0.00270255608484149,0.06930453330278397,0.0000026709080884756988,0.9992420673370361,0.03892736881971359,-0.06935720890760422,-0.03883344307541847,0.9968357682228088},
-	{-4669.8896484375,868.1318359375,-8635.08984375,0.9870198965072632,3.729690445375411e-10,0.16059818863868714,-8.696700998234164e-11,1,-1.7878836189311187e-9,-0.16059818863868714,1.7507099103752922e-9,0.9870198965072632},
+	{-4670.80615234375,866.0335693359375,-8636.3798828125,0.9993465542793274,-9.383408183794018e-8,-0.036144498735666278,9.266841516364366e-8,1,-3.392535319335366e-8,0.036144498735666278,3.0553731988902658e-8,0.9993465542793274},
 	{-4704.15087890625,965.7195434570313,-8744.7509765625,0.9763426184654236,-0.01229326706379652,0.2158794403076172,-0.000006069984465284506,0.9983810186386108,0.056880317628383639,-0.2162291705608368,-0.05553598701953888,0.9747618436813355},
 	{-4708.44921875,1056.473388671875,-8888.83984375,0.9911429286003113,-0.007484413683414459,0.13258832693099976,-0.000001093112473427027,0.9984101057052612,0.0563669353723526,-0.1327994018793106,-0.05586783215403557,0.9895671010017395},
 	{-4695.3232421875,1155.3970947265626,-9342.9970703125,0.9998540282249451,0,0.01708734780550003,0,1,0,-0.01708734780550003,0,0.9998540282249451},
@@ -157,13 +159,11 @@ local function notify(text, accentColor)
 		card.BackgroundTransparency = 1
 		card.Parent = NotifHolder
 		corner(card, 8)
-
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
 		stroke.Thickness = 1.4
 		stroke.Transparency = 1
 		stroke.Parent = card
-
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.new(1, -14, 1, 0)
 		label.Position = UDim2.fromOffset(7, 0)
@@ -175,12 +175,10 @@ local function notify(text, accentColor)
 		label.TextSize = 13
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.Parent = card
-
 		local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
 		TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
 		TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
-
 		task.delay(2.2, function()
 			if not card.Parent then return end
 			local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -201,31 +199,28 @@ end
 -- DRAG
 local function drag(obj, handle)
 	local active, start, original
-
 	handle.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch
+		if input.UserInputType == Enum.UserInputType.Touch 
 		or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			active = true
 			start = input.Position
 			original = obj.Position
 		end
 	end)
-
 	UserInputService.InputChanged:Connect(function(input)
-		if active and (
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseMovement
+		if active and ( 
+			input.UserInputType == Enum.UserInputType.Touch 
+			or input.UserInputType == Enum.UserInputType.MouseMovement 
 		) then
 			local d = input.Position - start
-			obj.Position = UDim2.new(
-				original.X.Scale, original.X.Offset + d.X,
-				original.Y.Scale, original.Y.Offset + d.Y
+			obj.Position = UDim2.new( 
+				original.X.Scale, original.X.Offset + d.X, 
+				original.Y.Scale, original.Y.Offset + d.Y 
 			)
 		end
 	end)
-
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch
+		if input.UserInputType == Enum.UserInputType.Touch 
 		or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			active = false
 		end
@@ -356,27 +351,23 @@ local function createRakHolder(name)
 	holder.CanvasSize = UDim2.fromOffset(0, 240)
 	holder.ClipsDescendants = true
 	holder.Parent = Main
-
 	local list = Instance.new("UIListLayout")
 	list.Padding = UDim.new(0, 6)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = holder
-
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 2)
 	pad.PaddingBottom = UDim.new(0, 8)
 	pad.PaddingLeft = UDim.new(0, 2)
 	pad.PaddingRight = UDim.new(0, 6)
 	pad.Parent = holder
-
 	local function refresh()
 		pcall(function()
 			local contentH = list.AbsoluteContentSize.Y + 14
 			holder.CanvasSize = UDim2.fromOffset(0, math.max(contentH, 160))
 		end)
 	end
-
 	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh)
 	task.defer(refresh)
 	return holder, refresh
@@ -440,7 +431,7 @@ local function makeBox(parentHolder, order, text, placeholder)
 	return box
 end
 
--- ISI RAK 1 (AUTO SUMMIT) : SUMMIT, ESP & TELEPORT PLAYER
+-- ISI RAK 1 (AUTO SUMMIT) : SUMMIT (WITH INTEGRATED SMOOTH TP 250), ESP & TELEPORT PLAYER
 local AutoSummitButton = makeButton(Rak1Holder, 1, "AUTO CP -> SUMMIT : OFF", 12)
 local DelayBox = makeBox(Rak1Holder, 2, "1.5", "Jeda CP (detik)")
 local PlayerEspButton = makeButton(Rak1Holder, 3, "PLAYER ESP : OFF", 12)
@@ -454,7 +445,7 @@ local WalkSpeedButton = makeButton(Rak2Holder, 3, "WALK SPEED : OFF", 12)
 local WalkSpeedBox = makeBox(Rak2Holder, 4, "16", "Walk Speed")
 local InfJumpButton = makeButton(Rak2Holder, 5, "INF JUMP : OFF", 12)
 local NoclipButton = makeButton(Rak2Holder, 6, "NOCLIP : OFF", 12)
-local AntiAfkButton = makeButton(Rak2Holder, 7, "ANTI AFK : OFF", 12)
+local AntiAfkButton = makeButton(Rak2Holder, 7, "ANTI AFK : ON", 12)
 local FpsButton = makeButton(Rak2Holder, 8, "FPS BOOST : OFF", 12)
 
 -- ISI RAK 3 (CHAT GLOBAL) : JUMLAH USER AKTIF & CHAT LINTAS SERVER
@@ -523,7 +514,21 @@ local FpsConn = RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- AUTO CP -> SUMMIT SYSTEM (MENGIKUTI POSISI AVATAR & BERURUTAN TANPA ACAK)
+-- INTEGRATED SMOOTH TELEPORT HELPER (SPEED 250)
+local function cancelActiveTween()
+	TweenCancelled = true
+	if ActiveTween then
+		pcall(function() ActiveTween:Cancel() end)
+		ActiveTween = nil
+	end
+	local char = Player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then
+		pcall(function() root.Anchored = false end)
+	end
+end
+
+-- AUTO CP -> SUMMIT SYSTEM (TERINTEGRASI SMOOTH TP 250 & MENGIKUTI POSISI AVATAR)
 local function collectMountainTargets()
 	return DefaultSummitWaypoints
 end
@@ -543,11 +548,9 @@ local function findClosestWaypointIndex(targets)
 	if not root or #targets == 0 then
 		return nil
 	end
-
 	local avatarPos = root.Position
 	local closestIdx = 1
 	local bestDist = math.huge
-
 	for i, cf in ipairs(targets) do
 		local dist = (cf.Position - avatarPos).Magnitude
 		if dist < bestDist then
@@ -555,7 +558,6 @@ local function findClosestWaypointIndex(targets)
 			closestIdx = i
 		end
 	end
-
 	return closestIdx, bestDist
 end
 
@@ -567,26 +569,81 @@ local function syncLastCpToAvatar(targets)
 	return closestIdx
 end
 
-local function teleportToCFrame(targetCf)
+local function teleportToCFrame(targetCf, useSmooth)
 	local root, hum = getAvatarRoot()
 	if not root or not hum then return false end
+
+	if not useSmooth then
+		pcall(function()
+			hum.Sit = false
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.CFrame = targetCf
+		end)
+		return true
+	end
+
+	cancelActiveTween()
+	TweenCancelled = false
+
+	local distance = (targetCf.Position - root.Position).Magnitude
+	if distance <= 2 then
+		pcall(function()
+			hum.Sit = false
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.CFrame = targetCf
+		end)
+		return true
+	end
+
+	local duration = math.clamp(distance / math.max(SmoothTpSpeed, 15), 0.08, 25)
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+
 	pcall(function()
 		hum.Sit = false
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		root.CFrame = targetCf
+		root.Anchored = true
 	end)
-	return true
+
+	local tween = TweenService:Create(root, info, { CFrame = targetCf })
+	ActiveTween = tween
+	tween:Play()
+
+	while tween.PlaybackState == Enum.PlaybackState.Playing do
+		if TweenCancelled or not root.Parent or hum.Health <= 0 then
+			pcall(function() tween:Cancel() end)
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+
+	if ActiveTween == tween then
+		ActiveTween = nil
+	end
+
+	pcall(function()
+		if root and root.Parent then
+			root.Anchored = false
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			if not TweenCancelled then
+				root.CFrame = targetCf
+			end
+		end
+	end)
+
+	return not TweenCancelled
 end
 
 local function stopAutoSummit(silent)
 	local wasEnabled = AutoSummitEnabled
 	AutoSummitEnabled = false
 	AutoSummitThread = nil
-
+	cancelActiveTween()
 	local targets = collectMountainTargets()
 	syncLastCpToAvatar(targets)
-
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : OFF"
 	if wasEnabled and not silent then
 		notify("ZENXHUB : AUTO CP OFF (CP " .. tostring(LastCpIndex) .. ")", Color3.fromRGB(220, 80, 100))
@@ -600,10 +657,8 @@ local function startAutoSummit()
 		notify("ZENXHUB : CP TIDAK DITEMUKAN", Color3.fromRGB(220, 80, 100))
 		return
 	end
-
 	local closestIdx = syncLastCpToAvatar(targets)
 	local startIndex = 1
-
 	if closestIdx then
 		if closestIdx >= #targets then
 			LastCpIndex = 0
@@ -620,29 +675,28 @@ local function startAutoSummit()
 	elseif LastCpIndex > 0 and LastCpIndex < #targets then
 		startIndex = LastCpIndex + 1
 	end
-
 	AutoSummitEnabled = true
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : ON"
 	notify("ZENXHUB : AUTO CP ON (CP " .. tostring(startIndex) .. "/" .. tostring(#targets) .. ")", Color3.fromRGB(120, 220, 140))
-
 	local currentThread = coroutine.running()
 	AutoSummitThread = currentThread
-
 	task.spawn(function()
 		local i = startIndex
 		while i <= #targets and AutoSummitEnabled and AutoSummitThread == currentThread do
 			local root = getAvatarRoot()
 			if root then
 				LastCpIndex = i
-				teleportToCFrame(targets[i])
 				AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (STOP)"
+				local ok = teleportToCFrame(targets[i], true)
+				if not ok or not AutoSummitEnabled or AutoSummitThread ~= currentThread then
+					break
+				end
 				task.wait(StepDelay)
 				i += 1
 			else
 				task.wait(0.4)
 			end
 		end
-
 		if AutoSummitEnabled and AutoSummitThread == currentThread then
 			LastCpIndex = 0
 			notify("ZENXHUB : SUMMIT SELESAI", Color3.fromRGB(120, 220, 140))
@@ -685,7 +739,6 @@ local function ensurePlayerEsp(targetPlayer)
 		clearPlayerEspVisuals(targetPlayer)
 		return
 	end
-
 	local folderName = EspHolderName .. "_" .. tostring(targetPlayer.UserId)
 	local folder = uiParent:FindFirstChild(folderName)
 	if not folder then
@@ -693,7 +746,6 @@ local function ensurePlayerEsp(targetPlayer)
 		folder.Name = folderName
 		folder.Parent = uiParent
 	end
-
 	local highlight = folder:FindFirstChildOfClass("Highlight")
 	if not highlight then
 		highlight = Instance.new("Highlight")
@@ -708,7 +760,6 @@ local function ensurePlayerEsp(targetPlayer)
 	if highlight.Adornee ~= char then
 		highlight.Adornee = char
 	end
-
 	local billboard = folder:FindFirstChildOfClass("BillboardGui")
 	if not billboard then
 		billboard = Instance.new("BillboardGui")
@@ -718,7 +769,6 @@ local function ensurePlayerEsp(targetPlayer)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 2500
 		billboard.Parent = folder
-
 		local bg = Instance.new("Frame")
 		bg.Name = "Bg"
 		bg.Size = UDim2.fromScale(1, 1)
@@ -726,12 +776,10 @@ local function ensurePlayerEsp(targetPlayer)
 		bg.BackgroundTransparency = 0.25
 		bg.Parent = billboard
 		corner(bg, 6)
-
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = Color3.fromRGB(160, 100, 255)
 		stroke.Thickness = 1.2
 		stroke.Parent = bg
-
 		local label = Instance.new("TextLabel")
 		label.Name = "Info"
 		label.Size = UDim2.new(1, -6, 1, 0)
@@ -746,14 +794,12 @@ local function ensurePlayerEsp(targetPlayer)
 	if billboard.Adornee ~= head then
 		billboard.Adornee = head
 	end
-
 	local myRoot = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
 	local distText = ""
 	if myRoot then
 		local dist = math.round((root.Position - myRoot.Position).Magnitude)
 		distText = " [" .. tostring(dist) .. "m]"
 	end
-
 	local label = billboard:FindFirstChild("Bg") and billboard.Bg:FindFirstChild("Info")
 	if label then
 		local hubBadge = targetPlayer:GetAttribute(HubTagAttr) and " [ZENX]" or ""
@@ -789,7 +835,6 @@ local function startPlayerEsp()
 	PlayerEspButton.Text = "PLAYER ESP : ON"
 	notify("ZENXHUB : PLAYER ESP ON", Color3.fromRGB(120, 220, 140))
 	updateAllPlayerEsp()
-
 	EspPlayerAddedConn = Players.PlayerAdded:Connect(function(plr)
 		if PlayerEspEnabled then
 			task.delay(0.5, function()
@@ -797,11 +842,9 @@ local function startPlayerEsp()
 			end)
 		end
 	end)
-
 	EspPlayerRemovingConn = Players.PlayerRemoving:Connect(function(plr)
 		clearPlayerEspVisuals(plr)
 	end)
-
 	local lastEspTick = 0
 	EspConn = RunService.Heartbeat:Connect(function()
 		if not PlayerEspEnabled then return end
@@ -822,7 +865,6 @@ local function findPlayerByQuery(query)
 	local cleaned = string.match(tostring(query or ""), "^%s*(.-)%s*$")
 	if cleaned == "" then return nil end
 	local lowerQuery = string.lower(cleaned)
-
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= Player and string.lower(plr.Name) == lowerQuery then
 			return plr
@@ -852,7 +894,7 @@ local function teleportToTargetPlayer()
 		notify("ZENXHUB : KARAKTER TARGET BELUM SIAP", Color3.fromRGB(220, 80, 100))
 		return
 	end
-	local ok = teleportToCFrame(targetRoot.CFrame * CFrame.new(0, 0, -3))
+	local ok = teleportToCFrame(targetRoot.CFrame * CFrame.new(0, 0, -3), false)
 	if ok then
 		notify("ZENXHUB : TP -> " .. targetPlr.Name, Color3.fromRGB(120, 220, 140))
 	else
@@ -884,9 +926,9 @@ end
 local HttpReq = getExecutorHttpRequest()
 
 local function isFirebaseConfigured()
-	return type(FirebaseUrl) == "string"
-		and FirebaseUrl ~= ""
-		and not string.find(FirebaseUrl, "ISI-URL-FIREBASE-KAMU", 1, true)
+	return type(FirebaseUrl) == "string" 
+		and FirebaseUrl ~= "" 
+		and not string.find(FirebaseUrl, "ISI-URL-FIREBASE-KAMU", 1, true) 
 		and HttpReq ~= nil
 end
 
@@ -894,10 +936,10 @@ local function dbRequest(method, path, payloadTable)
 	if not isFirebaseConfigured() then return nil end
 	local cleanBase = string.gsub(FirebaseUrl, "/+$", "")
 	local url = cleanBase .. path .. ".json"
-	local reqData = {
-		Url = url,
-		Method = method,
-		Headers = { ["Content-Type"] = "application/json" }
+	local reqData = { 
+		Url = url, 
+		Method = method, 
+		Headers = { ["Content-Type"] = "application/json" } 
 	}
 	if payloadTable ~= nil then
 		reqData.Body = HttpService:JSONEncode(payloadTable)
@@ -933,7 +975,6 @@ local function appendChatLine(senderName, messageText, isSelf)
 	line.TextColor3 = isSelf and Color3.fromRGB(210, 180, 255) or Color3.new(1, 1, 1)
 	line.Text = "[ZENXHUB] " .. tostring(senderName) .. ": " .. tostring(messageText)
 	line.Parent = ChatFeedFrame
-
 	task.defer(function()
 		pcall(function()
 			local h = ChatFeedLayout.AbsoluteContentSize.Y + 8
@@ -950,12 +991,10 @@ local function updateGlobalPresenceAndFetch()
 		OnlineUsersLabel.Text = "[ZENXHUB] User Online : 1"
 		return
 	end
-
-	dbRequest("PUT", "/zenxhub_online/" .. tostring(Player.UserId), {
-		name = Player.Name,
-		ts = nowUnix
+	dbRequest("PUT", "/zenxhub_online/" .. tostring(Player.UserId), { 
+		name = Player.Name, 
+		ts = nowUnix 
 	})
-
 	local onlineData = dbRequest("GET", "/zenxhub_online")
 	local activeCount = 0
 	if type(onlineData) == "table" then
@@ -974,17 +1013,16 @@ local function updateGlobalPresenceAndFetch()
 		activeCount = 1
 	end
 	OnlineUsersLabel.Text = "[ZENXHUB] User Online : " .. tostring(activeCount)
-
 	local msgData = dbRequest("GET", "/zenxhub_messages")
 	if type(msgData) == "table" then
 		local batch = {}
 		for key, item in pairs(msgData) do
 			if type(item) == "table" and type(item.name) == "string" and type(item.text) == "string" then
-				table.insert(batch, {
-					id = tostring(key),
-					name = item.name,
-					text = item.text,
-					ts = tonumber(item.ts) or 0
+				table.insert(batch, { 
+					id = tostring(key), 
+					name = item.name, 
+					text = item.text, 
+					ts = tonumber(item.ts) or 0 
 				})
 			end
 		end
@@ -1012,21 +1050,19 @@ local function sendGlobalChatMessage()
 		trimmed = string.sub(trimmed, 1, 160)
 	end
 	ChatInputBox.Text = ""
-
 	if not isFirebaseConfigured() then
 		appendChatLine(Player.Name, trimmed, true)
 		notify("ZENXHUB : HTTP EXECUTOR TIDAK TERSEDIA", Color3.fromRGB(250, 200, 90))
 		return
 	end
-
 	local msgId = tostring(os.time()) .. "_" .. tostring(Player.UserId) .. "_" .. tostring(math.random(1000, 9999))
 	SeenMessageIds[msgId] = true
 	appendChatLine(Player.Name, trimmed, true)
 	task.spawn(function()
-		dbRequest("PUT", "/zenxhub_messages/" .. msgId, {
-			name = Player.Name,
-			text = trimmed,
-			ts = os.time()
+		dbRequest("PUT", "/zenxhub_messages/" .. msgId, { 
+			name = Player.Name, 
+			text = trimmed, 
+			ts = os.time() 
 		})
 	end)
 end
@@ -1078,20 +1114,16 @@ local function startFly()
 	if not root or not hum then return end
 	stopFly(true)
 	FlyEnabled = true
-
 	BV = Instance.new("BodyVelocity")
 	BV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
 	BV.Velocity = Vector3.zero
 	BV.Parent = root
-
 	BG = Instance.new("BodyGyro")
 	BG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
 	BG.P = 10000
 	BG.Parent = root
-
 	FlyButton.Text = "FLY : ON"
 	notify("ZENXHUB : FLY ON", Color3.fromRGB(120, 220, 140))
-
 	Connection = RunService.Heartbeat:Connect(function()
 		if not root.Parent then stopFly(true) return end
 		local cam = workspace.CurrentCamera
@@ -1267,11 +1299,13 @@ local function stopAntiAfk(silent)
 	end
 end
 
-local function startAntiAfk()
+local function startAntiAfk(silent)
 	stopAntiAfk(true)
 	AntiAfkEnabled = true
 	AntiAfkButton.Text = "ANTI AFK : ON"
-	notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
+	if not silent then
+		notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
+	end
 	triggerAntiAfk()
 	AntiAfkConn = Player.Idled:Connect(function()
 		if AntiAfkEnabled then triggerAntiAfk() end
@@ -1291,7 +1325,14 @@ local function startAntiAfk()
 end
 
 AntiAfkButton.Activated:Connect(function()
-	if AntiAfkEnabled then stopAntiAfk(false) else startAntiAfk() end
+	if AntiAfkEnabled then stopAntiAfk(false) else startAntiAfk(false) end
+end)
+
+-- AUTO-ENABLE ANTI AFK ON SCRIPT START
+task.defer(function()
+	if GUI and GUI.Parent and not AntiAfkEnabled then
+		startAntiAfk(true)
+	end
 end)
 
 -- FPS BOOSTER + BURIK
@@ -1414,6 +1455,7 @@ CloseButton.Activated:Connect(function()
 end)
 
 Player.CharacterAdded:Connect(function(char)
+	cancelActiveTween()
 	stopFly(true)
 	SavedCanCollide = {}
 	pcall(function()
