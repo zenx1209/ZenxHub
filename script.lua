@@ -523,7 +523,7 @@ local FpsConn = RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- AUTO CP -> SUMMIT SYSTEM (MENGIKUTI POSISI AVATAR SAAT ON / OFF)
+-- AUTO CP -> SUMMIT SYSTEM (MENGIKUTI POSISI AVATAR & BERURUTAN TANPA ACAK)
 local function collectMountainTargets()
 	return DefaultSummitWaypoints
 end
@@ -633,11 +633,6 @@ local function startAutoSummit()
 		while i <= #targets and AutoSummitEnabled and AutoSummitThread == currentThread do
 			local root = getAvatarRoot()
 			if root then
-				local nearestIdx, nearestDist = findClosestWaypointIndex(targets)
-				if nearestIdx and nearestDist and nearestDist > 120 and nearestIdx > i then
-					i = nearestIdx
-				end
-
 				LastCpIndex = i
 				teleportToCFrame(targets[i])
 				AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (STOP)"
