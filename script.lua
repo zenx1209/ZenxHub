@@ -6,7 +6,6 @@ local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 
 local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
@@ -47,7 +46,6 @@ local SavedCanCollide = {}
 local AutoSummitEnabled = false
 local AutoSummitThread
 local StepDelay = 1.5
-local SavedWaypoints = {}
 
 local RawSummitComponents = {
 	{-10751.810546875,-381.1889953613281,-2363.719970703125,-1,0,0,0,1,0,0,0,-1},
@@ -75,7 +73,7 @@ local RawSummitComponents = {
 	{-4901.8583984375,1227.758056640625,-9599.3447265625,0.05271616578102112,-0.05849171057343483,0.9968950152397156,0.000006316471626632847,0.9982831478118897,0.05857282131910324,-0.9986095428466797,-0.003081437898799777,0.052626028656959537},
 	{-5071.591796875,1219.81884765625,-9601.1123046875,0.01374118309468031,-0.05263602361083031,0.998519241809845,-0.000017811045836424456,0.9986134767532349,0.052641239017248157,-0.9999055862426758,-0.000741137599106878,0.013721193186938763},
 	{-5893.96240234375,1211.05078125,-9716.4287109375,-0.10553610324859619,-0.07439769804477692,0.9916285276412964,0.000011946506674576085,0.9971972703933716,0.07481677085161209,-0.9944154620170593,0.007907717488706112,-0.10523942857980728},
-	{-6365.00634765625,1280.745361328125,-9694.939453125,-0.07814424484968186,-0.021239828318357469,0.996715784072876,0.0000010219314390269574,0.9997730255126953,0.021305058151483537,-0.9969420433044434,0.0016658862587064505,-0.07812649011611939},
+	{-6361.1904296875,1281.240478515625,-9690.0068359375,-0.03619753569364548,-0.12032441794872284,0.9920744895935059,0.000018073671526508407,0.9927249550819397,0.12040397524833679,-0.9993446469306946,0.00437625776976347,-0.0359320230782032},
 }
 
 local DefaultSummitWaypoints = {}
@@ -183,67 +181,6 @@ local function notify(text, accentColor)
 				card:Destroy()
 			end
 		end)
-	end)
-end
-
--- PENYIMPANAN PERMANEN CP (EXECUTOR FILE)
-local CpFileName = "ZENXHUB_CP_" .. tostring(game.PlaceId) .. ".json"
-
-local function canUseFileApi()
-	return type(isfile) == "function" and type(readfile) == "function" and type(writefile) == "function"
-end
-
-local function saveWaypointsToFile()
-	if not canUseFileApi() then return false end
-	local serialized = {}
-	for _, cf in ipairs(SavedWaypoints) do
-		table.insert(serialized, { cf:GetComponents() })
-	end
-	local ok = pcall(function()
-		writefile(CpFileName, HttpService:JSONEncode(serialized))
-	end)
-	return ok
-end
-
-local function loadWaypointsFromFile()
-	if not canUseFileApi() then return 0 end
-	local exists = false
-	pcall(function()
-		exists = isfile(CpFileName)
-	end)
-	if not exists then return 0 end
-
-	local loaded = {}
-	local ok = pcall(function()
-		local raw = readfile(CpFileName)
-		if type(raw) == "string" and #raw > 0 then
-			local decoded = HttpService:JSONDecode(raw)
-			if type(decoded) == "table" then
-				for _, comps in ipairs(decoded) do
-					if type(comps) == "table" and #comps == 12 then
-						table.insert(loaded, CFrame.new(unpack(comps)))
-					end
-				end
-			end
-		end
-	end)
-
-	if ok and #loaded > 0 then
-		SavedWaypoints = loaded
-	end
-	return #SavedWaypoints
-end
-
-local function clearWaypointsFile()
-	if not canUseFileApi() then return end
-	pcall(function()
-		if isfile(CpFileName) then
-			if type(delfile) == "function" then
-				delfile(CpFileName)
-			else
-				writefile(CpFileName, "[]")
-			end
-		end
 	end)
 end
 
@@ -355,7 +292,7 @@ ScrollHolder.BackgroundTransparency = 1
 ScrollHolder.BorderSizePixel = 0
 ScrollHolder.ScrollBarThickness = 5
 ScrollHolder.ScrollBarImageColor3 = Color3.fromRGB(160, 100, 255)
-ScrollHolder.CanvasSize = UDim2.fromOffset(0, 560)
+ScrollHolder.CanvasSize = UDim2.fromOffset(0, 480)
 ScrollHolder.ClipsDescendants = true
 ScrollHolder.Parent = Main
 
@@ -425,16 +362,14 @@ corner(FpsLabel, 6)
 
 local AutoSummitButton = makeButton(2, "AUTO CP -> SUMMIT : OFF", 12)
 local DelayBox = makeBox(3, "1.5", "Jeda CP (detik)")
-local SaveCpButton = makeButton(4, "SAVE CP POS (0)", 12)
-local ClearCpButton = makeButton(5, "CLEAR SAVED CP", 12)
-local FlyButton = makeButton(6, "FLY : OFF", 13)
-local SpeedBox = makeBox(7, "50", "Fly Speed")
-local WalkSpeedButton = makeButton(8, "WALK SPEED : OFF", 13)
-local WalkSpeedBox = makeBox(9, "16", "Walk Speed")
-local InfJumpButton = makeButton(10, "INF JUMP : OFF", 13)
-local NoclipButton = makeButton(11, "NOCLIP : OFF", 13)
-local AntiAfkButton = makeButton(12, "ANTI AFK : OFF", 13)
-local FpsButton = makeButton(13, "FPS BOOST : OFF", 13)
+local FlyButton = makeButton(4, "FLY : OFF", 13)
+local SpeedBox = makeBox(5, "50", "Fly Speed")
+local WalkSpeedButton = makeButton(6, "WALK SPEED : OFF", 13)
+local WalkSpeedBox = makeBox(7, "16", "Walk Speed")
+local InfJumpButton = makeButton(8, "INF JUMP : OFF", 13)
+local NoclipButton = makeButton(9, "NOCLIP : OFF", 13)
+local AntiAfkButton = makeButton(10, "ANTI AFK : OFF", 13)
+local FpsButton = makeButton(11, "FPS BOOST : OFF", 13)
 
 task.defer(refreshCanvas)
 
@@ -464,61 +399,8 @@ local FpsConn = RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- AUTO CP -> SUMMIT SYSTEM
-local function getPartCFrame(obj)
-	if not obj or not obj.Parent then return nil end
-	if obj:IsA("BasePart") then
-		return obj.CFrame + Vector3.new(0, (obj.Size.Y * 0.5) + 3.5, 0)
-	elseif obj:IsA("Model") then
-		local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
-		if primary then
-			return primary.CFrame + Vector3.new(0, (primary.Size.Y * 0.5) + 3.5, 0)
-		end
-	end
-	return nil
-end
-
-local function extractOrderNumber(nameStr)
-	local num = tonumber(string.match(nameStr, "%d+"))
-	return num or math.huge
-end
-
+-- AUTO CP -> SUMMIT SYSTEM (URUTAN 26 TITIK LANGSUNG)
 local function collectMountainTargets()
-	if #SavedWaypoints > 0 then
-		return SavedWaypoints
-	end
-
-	local cpList = {}
-	local summitList = {}
-
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("BasePart") or obj:IsA("Model") then
-			local lower = string.lower(obj.Name)
-			local cf = getPartCFrame(obj)
-			if cf then
-				if string.find(lower, "summit") or string.find(lower, "peak") or string.find(lower, "puncak") then
-					table.insert(summitList, { cf = cf, order = extractOrderNumber(obj.Name), y = cf.Position.Y })
-				elseif string.find(lower, "checkpoint") or string.match(lower, "^cp[%s_%-%d]*") or string.find(lower, "stage") then
-					table.insert(cpList, { cf = cf, order = extractOrderNumber(obj.Name), y = cf.Position.Y })
-				end
-			end
-		end
-	end
-
-	table.sort(cpList, function(a, b)
-		if a.order ~= b.order then return a.order < b.order end
-		return a.y < b.y
-	end)
-	table.sort(summitList, function(a, b) return a.y < b.y end)
-
-	local targets = {}
-	for _, item in ipairs(cpList) do table.insert(targets, item.cf) end
-	for _, item in ipairs(summitList) do table.insert(targets, item.cf) end
-
-	if #targets > 0 then
-		return targets
-	end
-
 	return DefaultSummitWaypoints
 end
 
@@ -535,10 +417,6 @@ local function teleportToCFrame(targetCf)
 		root.CFrame = targetCf
 	end)
 	return true
-end
-
-local function updateSaveCpLabel()
-	SaveCpButton.Text = "SAVE CP POS (" .. tostring(#SavedWaypoints) .. ")"
 end
 
 local function stopAutoSummit(silent)
@@ -588,27 +466,6 @@ DelayBox.FocusLost:Connect(function()
 	local val = tonumber(DelayBox.Text)
 	if val then StepDelay = math.clamp(val, 0.2, 15) end
 	DelayBox.Text = tostring(StepDelay)
-end)
-
-SaveCpButton.Activated:Connect(function()
-	local char = Player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root then
-		table.insert(SavedWaypoints, root.CFrame + Vector3.new(0, 2, 0))
-		updateSaveCpLabel()
-		if saveWaypointsToFile() then
-			notify("ZENXHUB : CP #" .. tostring(#SavedWaypoints) .. " TERSIMPAN PERMANEN", Color3.fromRGB(120, 220, 140))
-		else
-			notify("ZENXHUB : CP #" .. tostring(#SavedWaypoints) .. " TERSIMPAN (SESI)", Color3.fromRGB(250, 200, 90))
-		end
-	end
-end)
-
-ClearCpButton.Activated:Connect(function()
-	SavedWaypoints = {}
-	clearWaypointsFile()
-	updateSaveCpLabel()
-	notify("ZENXHUB : SAVED CP DIHAPUS", Color3.fromRGB(220, 80, 100))
 end)
 
 -- FLY SYSTEM
@@ -984,13 +841,5 @@ Player.CharacterAdded:Connect(function(char)
 		if WalkSpeedEnabled then applyWalkSpeedToChar(char) end
 	end)
 end)
-
-local loadedCount = loadWaypointsFromFile()
-updateSaveCpLabel()
-if loadedCount > 0 then
-	task.defer(function()
-		notify("ZENXHUB : " .. tostring(loadedCount) .. " CP TERMUAT", Color3.fromRGB(120, 220, 140))
-	end)
-end
 
 print("[ZENXHUB] Loaded (" .. tostring(#DefaultSummitWaypoints) .. " default CPs)!")
