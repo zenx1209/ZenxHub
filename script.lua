@@ -6,9 +6,11 @@ local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
 local CoreGui = game:GetService("CoreGui")
 
 local FirebaseUrl = "https://zenxhub-chat-default-rtdb.asia-southeast1.firebasedatabase.app"
+local ConfigFileName = "ZENXHUB_Config.json"
 local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local playerGui = Player:WaitForChild("PlayerGui")
 
@@ -53,11 +55,24 @@ local AutoSummitThread
 local StepDelay = 1.5
 local LastCpIndex = 0
 
+local AutoFishEnabled = false
+local AutoFishDelay = 0.5
+local AutoFishThread
+local CachedTapButton
+local SavedFishingSpot
+local AutoGoSpotEnabled = false
+local AutoGoSpotThread
+
+local AutoLoadConfigEnabled = true
+local IsApplyingConfig = false
+
 local PlayerEspEnabled = false
 local EspHolderName = "ZENXHUB_ESP"
 local EspConn
 local EspPlayerAddedConn
 local EspPlayerRemovingConn
+
+local ServerHopBusy = false
 
 local RawSummitComponents = {
 	{-10751.810546875,-381.1889953613281,-2363.719970703125,-1,0,0,0,1,0,0,0,-1},
@@ -247,8 +262,8 @@ drag(Logo, Logo)
 -- MENU
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(266, 325)
-Main.Position = UDim2.new(0.5, -133, 0.16, 0)
+Main.Size = UDim2.fromOffset(286, 330)
+Main.Position = UDim2.new(0.5, -143, 0.16, 0)
 Main.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
 Main.Visible = true
 Main.Parent = GUI
@@ -305,7 +320,7 @@ FpsLabel.TextSize = 12
 FpsLabel.Parent = Main
 corner(FpsLabel, 6)
 
--- RAK SEPATU (3 KOMPARTEMEN TAB)
+-- RAK SEPATU (6 KOMPARTEMEN TAB)
 local RakBar = Instance.new("Frame")
 RakBar.Name = "RakBar"
 RakBar.Size = UDim2.new(1, -16, 0, 28)
@@ -316,7 +331,7 @@ corner(RakBar, 8)
 
 local RakList = Instance.new("UIListLayout")
 RakList.FillDirection = Enum.FillDirection.Horizontal
-RakList.Padding = UDim.new(0, 4)
+RakList.Padding = UDim.new(0, 2)
 RakList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 RakList.VerticalAlignment = Enum.VerticalAlignment.Center
 RakList.Parent = RakBar
@@ -324,20 +339,24 @@ RakList.Parent = RakBar
 local function makeRakTab(name, text)
 	local btn = Instance.new("TextButton")
 	btn.Name = name
-	btn.Size = UDim2.new(1 / 3, -4, 1, -4)
+	btn.Size = UDim2.new(1 / 6, -2, 1, -4)
 	btn.BackgroundColor3 = Color3.fromRGB(32, 28, 44)
 	btn.Text = text
 	btn.TextColor3 = Color3.fromRGB(185, 180, 205)
 	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 10
+	btn.TextSize = 7
+	btn.TextWrapped = true
 	btn.Parent = RakBar
 	corner(btn, 6)
 	return btn
 end
 
-local Rak1Button = makeRakTab("Rak1Button", "AUTO SUMMIT")
-local Rak2Button = makeRakTab("Rak2Button", "SETTINGS")
-local Rak3Button = makeRakTab("Rak3Button", "CHAT GLOBAL")
+local Rak1Button = makeRakTab("Rak1Button", "SUMMIT")
+local Rak2Button = makeRakTab("Rak2Button", "FISHING")
+local Rak3Button = makeRakTab("Rak3Button", "CHAT")
+local Rak4Button = makeRakTab("Rak4Button", "SERVER")
+local Rak5Button = makeRakTab("Rak5Button", "SETTING")
+local Rak6Button = makeRakTab("Rak6Button", "SAVE CFG")
 
 local function createRakHolder(name)
 	local holder = Instance.new("ScrollingFrame")
@@ -376,6 +395,9 @@ end
 local Rak1Holder, refreshRak1 = createRakHolder("Rak1Holder")
 local Rak2Holder, refreshRak2 = createRakHolder("Rak2Holder")
 local Rak3Holder, refreshRak3 = createRakHolder("Rak3Holder")
+local Rak4Holder, refreshRak4 = createRakHolder("Rak4Holder")
+local Rak5Holder, refreshRak5 = createRakHolder("Rak5Holder")
+local Rak6Holder, refreshRak6 = createRakHolder("Rak6Holder")
 
 local function styleRakTab(btn, active)
 	btn.BackgroundColor3 = active and Color3.fromRGB(95, 55, 175) or Color3.fromRGB(32, 28, 44)
@@ -386,21 +408,36 @@ local function switchRak(activeRak)
 	Rak1Holder.Visible = (activeRak == 1)
 	Rak2Holder.Visible = (activeRak == 2)
 	Rak3Holder.Visible = (activeRak == 3)
+	Rak4Holder.Visible = (activeRak == 4)
+	Rak5Holder.Visible = (activeRak == 5)
+	Rak6Holder.Visible = (activeRak == 6)
 	styleRakTab(Rak1Button, activeRak == 1)
 	styleRakTab(Rak2Button, activeRak == 2)
 	styleRakTab(Rak3Button, activeRak == 3)
+	styleRakTab(Rak4Button, activeRak == 4)
+	styleRakTab(Rak5Button, activeRak == 5)
+	styleRakTab(Rak6Button, activeRak == 6)
 	if activeRak == 1 then
 		refreshRak1()
 	elseif activeRak == 2 then
 		refreshRak2()
 	elseif activeRak == 3 then
 		refreshRak3()
+	elseif activeRak == 4 then
+		refreshRak4()
+	elseif activeRak == 5 then
+		refreshRak5()
+	elseif activeRak == 6 then
+		refreshRak6()
 	end
 end
 
 Rak1Button.Activated:Connect(function() switchRak(1) end)
 Rak2Button.Activated:Connect(function() switchRak(2) end)
 Rak3Button.Activated:Connect(function() switchRak(3) end)
+Rak4Button.Activated:Connect(function() switchRak(4) end)
+Rak5Button.Activated:Connect(function() switchRak(5) end)
+Rak6Button.Activated:Connect(function() switchRak(6) end)
 
 local function makeButton(parentHolder, order, text, textSize)
 	local b = Instance.new("TextButton")
@@ -431,24 +468,20 @@ local function makeBox(parentHolder, order, text, placeholder)
 	return box
 end
 
--- ISI RAK 1 (AUTO SUMMIT) : SUMMIT (WITH INTEGRATED SMOOTH TP 250), ESP & TELEPORT PLAYER
+-- ISI RAK 1 (SUMMIT) : SUMMIT (WITH INTEGRATED SMOOTH TP 250), ESP & TELEPORT PLAYER
 local AutoSummitButton = makeButton(Rak1Holder, 1, "AUTO CP -> SUMMIT : OFF", 12)
 local DelayBox = makeBox(Rak1Holder, 2, "1.5", "Jeda CP (detik)")
 local PlayerEspButton = makeButton(Rak1Holder, 3, "PLAYER ESP : OFF", 12)
 local TargetUsernameBox = makeBox(Rak1Holder, 4, "", "Target Username")
 local TpPlayerButton = makeButton(Rak1Holder, 5, "TP TO PLAYER", 12)
 
--- ISI RAK 2 (SETTINGS) : GERAK, ANTI AFK & FPS BOOST
-local FlyButton = makeButton(Rak2Holder, 1, "FLY : OFF", 12)
-local SpeedBox = makeBox(Rak2Holder, 2, "50", "Fly Speed")
-local WalkSpeedButton = makeButton(Rak2Holder, 3, "WALK SPEED : OFF", 12)
-local WalkSpeedBox = makeBox(Rak2Holder, 4, "16", "Walk Speed")
-local InfJumpButton = makeButton(Rak2Holder, 5, "INF JUMP : OFF", 12)
-local NoclipButton = makeButton(Rak2Holder, 6, "NOCLIP : OFF", 12)
-local AntiAfkButton = makeButton(Rak2Holder, 7, "ANTI AFK : ON", 12)
-local FpsButton = makeButton(Rak2Holder, 8, "FPS BOOST : OFF", 12)
+-- ISI RAK 2 (FISHING) : AUTO PEGANG PANCING + AUTO MANCING (DELAY 0.5S), SAVE SPOT & AUTO KE SPOT
+local AutoFishButton = makeButton(Rak2Holder, 1, "AUTO MANCING (0.5s) : OFF", 11)
+local SaveSpotButton = makeButton(Rak2Holder, 2, "SAVE SPOT", 11)
+local TpSpotButton = makeButton(Rak2Holder, 3, "TP TO SPOT (KOSONG)", 11)
+local AutoGoSpotButton = makeButton(Rak2Holder, 4, "AUTO KE SPOT : OFF", 11)
 
--- ISI RAK 3 (CHAT GLOBAL) : JUMLAH USER AKTIF & CHAT LINTAS SERVER
+-- ISI RAK 3 (CHAT) : JUMLAH USER AKTIF & CHAT LINTAS SERVER
 local OnlineUsersLabel = Instance.new("TextLabel")
 OnlineUsersLabel.Name = "OnlineUsersLabel"
 OnlineUsersLabel.LayoutOrder = 1
@@ -488,6 +521,54 @@ ChatFeedPad.Parent = ChatFeedFrame
 
 local ChatInputBox = makeBox(Rak3Holder, 3, "", "Tulis pesan global...")
 local SendChatButton = makeButton(Rak3Holder, 4, "KIRIM PESAN GLOBAL", 12)
+
+-- ISI RAK 4 (SERVER) : INFO SERVER, REJOIN & SERVER HOP
+local ServerInfoLabel = Instance.new("TextLabel")
+ServerInfoLabel.Name = "ServerInfoLabel"
+ServerInfoLabel.LayoutOrder = 1
+ServerInfoLabel.Size = UDim2.new(1, -8, 0, 36)
+ServerInfoLabel.BackgroundColor3 = Color3.fromRGB(22, 18, 36)
+ServerInfoLabel.Text = "PLAYERS : " .. tostring(#Players:GetPlayers()) .. "/" .. tostring(Players.MaxPlayers) .. "\nJOB : " .. string.sub(tostring(game.JobId), 1, 10)
+ServerInfoLabel.TextColor3 = Color3.fromRGB(190, 165, 255)
+ServerInfoLabel.Font = Enum.Font.GothamBold
+ServerInfoLabel.TextSize = 10
+ServerInfoLabel.TextWrapped = true
+ServerInfoLabel.Parent = Rak4Holder
+corner(ServerInfoLabel, 7)
+
+local RejoinButton = makeButton(Rak4Holder, 2, "REJOIN SERVER", 12)
+local ServerHopRandomButton = makeButton(Rak4Holder, 3, "SERVER HOP (RANDOM)", 12)
+local ServerHopLowestButton = makeButton(Rak4Holder, 4, "SERVER HOP (LOWEST)", 12)
+
+-- ISI RAK 5 (SETTING) : GERAK, ANTI AFK & FPS BOOST
+local FlyButton = makeButton(Rak5Holder, 1, "FLY : OFF", 12)
+local SpeedBox = makeBox(Rak5Holder, 2, "50", "Fly Speed")
+local WalkSpeedButton = makeButton(Rak5Holder, 3, "WALK SPEED : OFF", 12)
+local WalkSpeedBox = makeBox(Rak5Holder, 4, "16", "Walk Speed")
+local InfJumpButton = makeButton(Rak5Holder, 5, "INF JUMP : OFF", 12)
+local NoclipButton = makeButton(Rak5Holder, 6, "NOCLIP : OFF", 12)
+local AntiAfkButton = makeButton(Rak5Holder, 7, "ANTI AFK : ON", 12)
+local FpsButton = makeButton(Rak5Holder, 8, "FPS BOOST : OFF", 12)
+
+-- ISI RAK 6 (SAVE CFG) : SAVE CONFIG, UPLOAD CONFIG, AUTOLOAD CONFIG & DELETE CONFIG
+local ConfigStatusLabel = Instance.new("TextLabel")
+ConfigStatusLabel.Name = "ConfigStatusLabel"
+ConfigStatusLabel.LayoutOrder = 1
+ConfigStatusLabel.Size = UDim2.new(1, -8, 0, 34)
+ConfigStatusLabel.BackgroundColor3 = Color3.fromRGB(22, 18, 36)
+ConfigStatusLabel.Text = "CONFIG : SIAP\nFILE : " .. ConfigFileName
+ConfigStatusLabel.TextColor3 = Color3.fromRGB(190, 165, 255)
+ConfigStatusLabel.Font = Enum.Font.GothamBold
+ConfigStatusLabel.TextSize = 10
+ConfigStatusLabel.TextWrapped = true
+ConfigStatusLabel.Parent = Rak6Holder
+corner(ConfigStatusLabel, 7)
+
+local SaveConfigButton = makeButton(Rak6Holder, 2, "SAVE CONFIG SCRIPT", 11)
+local UploadConfigButton = makeButton(Rak6Holder, 3, "UPLOAD CONFIG", 11)
+local AutoLoadConfigButton = makeButton(Rak6Holder, 4, "AUTOLOAD CONFIG : ON", 11)
+local DeleteConfigButton = makeButton(Rak6Holder, 5, "DELETE CONFIG", 11)
+DeleteConfigButton.BackgroundColor3 = Color3.fromRGB(130, 35, 50)
 
 switchRak(1)
 
@@ -713,6 +794,283 @@ DelayBox.FocusLost:Connect(function()
 	local val = tonumber(DelayBox.Text)
 	if val then StepDelay = math.clamp(val, 0.2, 15) end
 	DelayBox.Text = tostring(StepDelay)
+end)
+
+-- AUTO MANCING + AUTO PEGANG PANCING, SAVE SPOT & AUTO KE SPOT SYSTEM
+local function isFishingRodTool(tool)
+	if not tool or not tool:IsA("Tool") then return false end
+	local nameLower = string.lower(tool.Name or "")
+	if string.find(nameLower, "rod", 1, true)
+		or string.find(nameLower, "fish", 1, true)
+		or string.find(nameLower, "pancing", 1, true)
+		or string.find(nameLower, "pole", 1, true)
+		or string.find(nameLower, "joran", 1, true) then
+		return true
+	end
+	for _, desc in ipairs(tool:GetDescendants()) do
+		local dName = string.lower(desc.Name or "")
+		if string.find(dName, "bobber", 1, true)
+			or string.find(dName, "hook", 1, true)
+			or string.find(dName, "reel", 1, true)
+			or string.find(dName, "line", 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function findFishingRodInBackpack()
+	local backpack = Player:FindFirstChildOfClass("Backpack")
+	if not backpack then return nil end
+	for _, item in ipairs(backpack:GetChildren()) do
+		if isFishingRodTool(item) then
+			return item
+		end
+	end
+	return nil
+end
+
+local function ensureFishingRodEquipped()
+	local char = Player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum or hum.Health <= 0 then return nil end
+
+	for _, child in ipairs(char:GetChildren()) do
+		if isFishingRodTool(child) then
+			return child
+		end
+	end
+
+	local rod = findFishingRodInBackpack()
+	if rod then
+		pcall(function()
+			hum:EquipTool(rod)
+		end)
+		return rod
+	end
+	return nil
+end
+
+local function isGuiVisibleTree(inst)
+	local curr = inst
+	while curr do
+		if curr:IsA("ScreenGui") then
+			return curr.Enabled
+		elseif curr:IsA("GuiObject") then
+			if not curr.Visible then return false end
+		end
+		curr = curr.Parent
+	end
+	return true
+end
+
+local function hasTapKeyword(inst)
+	if not inst then return false end
+	local nameLower = string.lower(inst.Name or "")
+	if string.find(nameLower, "tap", 1, true)
+		or string.find(nameLower, "reel", 1, true)
+		or string.find(nameLower, "cast", 1, true)
+		or string.find(nameLower, "fish", 1, true)
+		or string.find(nameLower, "mancing", 1, true) then
+		return true
+	end
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") then
+		local txt = string.lower(string.match(inst.Text or "", "^%s*(.-)%s*$") or "")
+		if txt == "tap" or txt == "reel" or txt == "cast" or txt == "pull" or txt == "catch" then
+			return true
+		end
+	end
+	return false
+end
+
+local function findNearestGuiButton(inst)
+	if not inst then return nil end
+	if inst:IsA("GuiButton") then return inst end
+	local parent = inst.Parent
+	while parent and not parent:IsA("ScreenGui") do
+		if parent:IsA("GuiButton") then
+			return parent
+		end
+		parent = parent.Parent
+	end
+	if inst:IsA("GuiObject") then
+		local childBtn = inst:FindFirstChildWhichIsA("GuiButton", true)
+		if childBtn then return childBtn end
+	end
+	return nil
+end
+
+local function findFishingTapButton()
+	if CachedTapButton and CachedTapButton.Parent and isGuiVisibleTree(CachedTapButton) then
+		return CachedTapButton
+	end
+	CachedTapButton = nil
+	local bestBtn
+	local bestScore = -1
+	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	for _, rootContainer in ipairs({ playerGui, CoreGui }) do
+		if rootContainer then
+			for _, desc in ipairs(rootContainer:GetDescendants()) do
+				if not desc:IsDescendantOf(GUI) and isGuiVisibleTree(desc) and hasTapKeyword(desc) then
+					local btn = findNearestGuiButton(desc)
+					if btn and isGuiVisibleTree(btn) then
+						local score = 10
+						local pos = btn.AbsolutePosition
+						if pos.X > viewport.X * 0.55 and pos.Y > viewport.Y * 0.35 then
+							score += 10
+						end
+						for _, sub in ipairs(btn:GetDescendants()) do
+							if (sub:IsA("TextLabel") or sub:IsA("TextButton")) and string.upper(string.match(sub.Text or "", "^%s*(.-)%s*$") or "") == "TAP" then
+								score += 20
+							end
+						end
+						if score > bestScore then
+							bestScore = score
+							bestBtn = btn
+						end
+					end
+				end
+			end
+		end
+	end
+	if bestBtn then
+		CachedTapButton = bestBtn
+	end
+	return bestBtn
+end
+
+local function fireGuiButtonTap(btn)
+	if not btn or not btn.Parent then return end
+	if type(firesignal) == "function" then
+		pcall(function() firesignal(btn.Activated) end)
+		pcall(function() firesignal(btn.MouseButton1Click) end)
+		pcall(function() firesignal(btn.MouseButton1Down) end)
+		pcall(function() firesignal(btn.MouseButton1Up) end)
+	end
+end
+
+local function triggerFishingCycleOnce()
+	local equippedRod = ensureFishingRodEquipped()
+	local tapBtn = findFishingTapButton()
+	if tapBtn then
+		fireGuiButtonTap(tapBtn)
+		return
+	end
+	if equippedRod then
+		pcall(function() equippedRod:Activate() end)
+		return
+	end
+	local char = Player.Character
+	if char then
+		local tool = char:FindFirstChildOfClass("Tool")
+		if tool then
+			pcall(function() tool:Activate() end)
+		end
+	end
+end
+
+local function stopAutoFish(silent)
+	local wasEnabled = AutoFishEnabled
+	AutoFishEnabled = false
+	AutoFishThread = nil
+	CachedTapButton = nil
+	AutoFishButton.Text = "AUTO MANCING (0.5s) : OFF"
+	if wasEnabled and not silent then
+		notify("ZENXHUB : AUTO MANCING OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startAutoFish()
+	stopAutoFish(true)
+	AutoFishEnabled = true
+	AutoFishButton.Text = "AUTO MANCING (0.5s) : ON"
+	notify("ZENXHUB : AUTO MANCING ON (0.5s)", Color3.fromRGB(120, 220, 140))
+	pcall(ensureFishingRodEquipped)
+	local currentThread = coroutine.running()
+	AutoFishThread = currentThread
+	task.spawn(function()
+		while AutoFishEnabled and AutoFishThread == currentThread do
+			pcall(triggerFishingCycleOnce)
+			task.wait(AutoFishDelay)
+		end
+	end)
+end
+
+AutoFishButton.Activated:Connect(function()
+	if AutoFishEnabled then stopAutoFish(false) else startAutoFish() end
+end)
+
+local function saveCurrentFishingSpot()
+	local root = getAvatarRoot()
+	if not root then
+		notify("ZENXHUB : KARAKTER BELUM SIAP", Color3.fromRGB(220, 80, 100))
+		return
+	end
+	SavedFishingSpot = root.CFrame
+	TpSpotButton.Text = "TP TO SPOT (TERSIMPAN)"
+	notify("ZENXHUB : SPOT MANCING DISIMPAN", Color3.fromRGB(120, 220, 140))
+end
+
+local function teleportToSavedFishingSpot()
+	if not SavedFishingSpot then
+		notify("ZENXHUB : BELUM ADA SPOT TERSIMPAN", Color3.fromRGB(220, 80, 100))
+		return
+	end
+	local ok = teleportToCFrame(SavedFishingSpot, false)
+	if ok then
+		notify("ZENXHUB : TP KE SPOT MANCING", Color3.fromRGB(120, 220, 140))
+	else
+		notify("ZENXHUB : GAGAL TP KE SPOT", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function stopAutoGoSpot(silent)
+	local wasEnabled = AutoGoSpotEnabled
+	AutoGoSpotEnabled = false
+	AutoGoSpotThread = nil
+	AutoGoSpotButton.Text = "AUTO KE SPOT : OFF"
+	if wasEnabled and not silent then
+		notify("ZENXHUB : AUTO KE SPOT OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startAutoGoSpot()
+	if not SavedFishingSpot then
+		notify("ZENXHUB : SAVE SPOT DULU", Color3.fromRGB(220, 80, 100))
+		return
+	end
+	stopAutoGoSpot(true)
+	AutoGoSpotEnabled = true
+	AutoGoSpotButton.Text = "AUTO KE SPOT : ON"
+	notify("ZENXHUB : AUTO KE SPOT ON", Color3.fromRGB(120, 220, 140))
+	local currentThread = coroutine.running()
+	AutoGoSpotThread = currentThread
+	task.spawn(function()
+		while AutoGoSpotEnabled and AutoGoSpotThread == currentThread do
+			local root = getAvatarRoot()
+			if root and SavedFishingSpot then
+				local dist = (SavedFishingSpot.Position - root.Position).Magnitude
+				if dist > 4 then
+					pcall(function()
+						teleportToCFrame(SavedFishingSpot, false)
+					end)
+				end
+			end
+			task.wait(1.2)
+		end
+	end)
+end
+
+SaveSpotButton.Activated:Connect(function()
+	saveCurrentFishingSpot()
+end)
+
+TpSpotButton.Activated:Connect(function()
+	teleportToSavedFishingSpot()
+end)
+
+AutoGoSpotButton.Activated:Connect(function()
+	if AutoGoSpotEnabled then stopAutoGoSpot(false) else startAutoGoSpot() end
 end)
 
 -- PLAYER ESP SYSTEM
@@ -1094,6 +1452,121 @@ task.spawn(function()
 	end
 end)
 
+-- SERVER HOP & REJOIN SYSTEM (RAK 4 : SERVER)
+local function refreshServerInfo()
+	pcall(function()
+		local jobShort = #tostring(game.JobId) > 0 and string.sub(tostring(game.JobId), 1, 10) or "STUDIO"
+		ServerInfoLabel.Text = "PLAYERS : " .. tostring(#Players:GetPlayers()) .. "/" .. tostring(Players.MaxPlayers) .. "\nJOB : " .. jobShort
+	end)
+end
+
+Players.PlayerAdded:Connect(refreshServerInfo)
+Players.PlayerRemoving:Connect(refreshServerInfo)
+refreshServerInfo()
+
+local function rejoinCurrentServer()
+	if ServerHopBusy then return end
+	ServerHopBusy = true
+	notify("ZENXHUB : REJOINING SERVER...", Color3.fromRGB(160, 100, 255))
+	task.spawn(function()
+		local ok = pcall(function()
+			if game.JobId and #tostring(game.JobId) > 0 then
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, Player)
+			else
+				TeleportService:Teleport(game.PlaceId, Player)
+			end
+		end)
+		if not ok then
+			ServerHopBusy = false
+			notify("ZENXHUB : REJOIN GAGAL", Color3.fromRGB(220, 80, 100))
+		else
+			task.wait(4)
+			ServerHopBusy = false
+		end
+	end)
+end
+
+local function fetchAvailableServers(preferLowest)
+	if not HttpReq then return nil end
+	local candidates = {}
+	local cursor = ""
+	for _ = 1, 3 do
+		local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100"
+		if cursor ~= "" then
+			url = url .. "&cursor=" .. HttpService:UrlEncode(cursor)
+		end
+		local ok, res = pcall(function()
+			return HttpReq({ Url = url, Method = "GET" })
+		end)
+		if not ok or type(res) ~= "table" or type(res.Body) ~= "string" then break end
+		local decOk, body = pcall(function()
+			return HttpService:JSONDecode(res.Body)
+		end)
+		if not decOk or type(body) ~= "table" or type(body.data) ~= "table" then break end
+		for _, srv in ipairs(body.data) do
+			local srvId = tostring(srv.id or "")
+			local playing = tonumber(srv.playing) or 0
+			local maxPlr = tonumber(srv.maxPlayers) or Players.MaxPlayers
+			if srvId ~= "" and srvId ~= tostring(game.JobId) and playing < maxPlr then
+				table.insert(candidates, { id = srvId, playing = playing })
+			end
+		end
+		if type(body.nextPageCursor) == "string" and body.nextPageCursor ~= "" then
+			cursor = body.nextPageCursor
+		else
+			break
+		end
+	end
+	if #candidates == 0 then return nil end
+	if preferLowest then
+		table.sort(candidates, function(a, b)
+			if a.playing == b.playing then return a.id < b.id end
+			return a.playing < b.playing
+		end)
+		return candidates[1].id
+	else
+		return candidates[math.random(1, #candidates)].id
+	end
+end
+
+local function hopServer(preferLowest)
+	if ServerHopBusy then return end
+	ServerHopBusy = true
+	notify(preferLowest and "ZENXHUB : CARI SERVER SEPI..." or "ZENXHUB : SERVER HOP...", Color3.fromRGB(160, 100, 255))
+	task.spawn(function()
+		local targetJobId = fetchAvailableServers(preferLowest)
+		local ok = false
+		if targetJobId then
+			ok = pcall(function()
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, targetJobId, Player)
+			end)
+		else
+			ok = pcall(function()
+				TeleportService:Teleport(game.PlaceId, Player)
+			end)
+		end
+		if not ok then
+			ServerHopBusy = false
+			notify("ZENXHUB : HOP GAGAL", Color3.fromRGB(220, 80, 100))
+		else
+			task.wait(4)
+			ServerHopBusy = false
+		end
+	end)
+end
+
+RejoinButton.Activated:Connect(function()
+	rejoinCurrentServer()
+end)
+
+ServerHopRandomButton.Activated:Connect(function()
+	hopServer(false)
+end)
+
+ServerHopLowestButton.Activated:Connect(function()
+	hopServer(true)
+end)
+
 -- FLY SYSTEM
 local function stopFly(silent)
 	local wasEnabled = FlyEnabled
@@ -1328,13 +1801,6 @@ AntiAfkButton.Activated:Connect(function()
 	if AntiAfkEnabled then stopAntiAfk(false) else startAntiAfk(false) end
 end)
 
--- AUTO-ENABLE ANTI AFK ON SCRIPT START
-task.defer(function()
-	if GUI and GUI.Parent and not AntiAfkEnabled then
-		startAntiAfk(true)
-	end
-end)
-
 -- FPS BOOSTER + BURIK
 local function stopFpsBoost(silent)
 	local wasEnabled = FpsBoostEnabled
@@ -1433,6 +1899,309 @@ FpsButton.Activated:Connect(function()
 	if FpsBoostEnabled then stopFpsBoost(false) else startFpsBoost() end
 end)
 
+-- SAVE CONFIG, UPLOAD CONFIG, AUTOLOAD & DELETE CONFIG SYSTEM (RAK 6 : SAVE CFG)
+local function serializeCFrame(cf)
+	if typeof(cf) ~= "CFrame" then return nil end
+	return { cf:GetComponents() }
+end
+
+local function deserializeCFrame(comps)
+	if type(comps) ~= "table" or #comps < 12 then return nil end
+	local ok, cf = pcall(function()
+		return CFrame.new(unpack(comps))
+	end)
+	if ok and typeof(cf) == "CFrame" then
+		return cf
+	end
+	return nil
+end
+
+local function buildConfigPayload()
+	return {
+		autoLoad = AutoLoadConfigEnabled,
+		stepDelay = StepDelay,
+		flySpeed = FlySpeed,
+		walkSpeedValue = WalkSpeedValue,
+		fishingSpot = serializeCFrame(SavedFishingSpot),
+		states = {
+			autoSummit = AutoSummitEnabled,
+			autoFish = AutoFishEnabled,
+			autoGoSpot = AutoGoSpotEnabled,
+			playerEsp = PlayerEspEnabled,
+			fly = FlyEnabled,
+			walkSpeed = WalkSpeedEnabled,
+			infJump = InfJumpEnabled,
+			noclip = NoclipEnabled,
+			antiAfk = AntiAfkEnabled,
+			fpsBoost = FpsBoostEnabled,
+		}
+	}
+end
+
+local function applyConfigPayload(cfg, silent)
+	if type(cfg) ~= "table" then return false end
+	IsApplyingConfig = true
+	pcall(function()
+		if type(cfg.autoLoad) == "boolean" then
+			AutoLoadConfigEnabled = cfg.autoLoad
+			AutoLoadConfigButton.Text = "AUTOLOAD CONFIG : " .. (AutoLoadConfigEnabled and "ON" or "OFF")
+		end
+		if tonumber(cfg.stepDelay) then
+			StepDelay = math.clamp(tonumber(cfg.stepDelay), 0.2, 15)
+			DelayBox.Text = tostring(StepDelay)
+		end
+		if tonumber(cfg.flySpeed) then
+			FlySpeed = math.clamp(tonumber(cfg.flySpeed), 1, 300)
+			SpeedBox.Text = tostring(FlySpeed)
+		end
+		if tonumber(cfg.walkSpeedValue) then
+			WalkSpeedValue = math.clamp(tonumber(cfg.walkSpeedValue), 1, 300)
+			WalkSpeedBox.Text = tostring(WalkSpeedValue)
+		end
+		if cfg.fishingSpot ~= nil then
+			local spotCf = deserializeCFrame(cfg.fishingSpot)
+			if spotCf then
+				SavedFishingSpot = spotCf
+				TpSpotButton.Text = "TP TO SPOT (TERSIMPAN)"
+			end
+		end
+
+		local st = type(cfg.states) == "table" and cfg.states or {}
+
+		if st.antiAfk == true then
+			startAntiAfk(true)
+		elseif st.antiAfk == false then
+			stopAntiAfk(true)
+		end
+
+		if st.fpsBoost == true then
+			startFpsBoost()
+		elseif st.fpsBoost == false then
+			stopFpsBoost(true)
+		end
+
+		if st.playerEsp == true then
+			startPlayerEsp()
+		elseif st.playerEsp == false then
+			stopPlayerEsp(true)
+		end
+
+		if st.walkSpeed == true then
+			startWalkSpeed()
+		elseif st.walkSpeed == false then
+			stopWalkSpeed(true)
+		end
+
+		if st.infJump == true then
+			startInfJump()
+		elseif st.infJump == false then
+			stopInfJump(true)
+		end
+
+		if st.noclip == true then
+			startNoclip()
+		elseif st.noclip == false then
+			stopNoclip(true)
+		end
+
+		if st.fly == true then
+			startFly()
+		elseif st.fly == false then
+			stopFly(true)
+		end
+
+		if st.autoGoSpot == true and SavedFishingSpot then
+			startAutoGoSpot()
+		elseif st.autoGoSpot == false then
+			stopAutoGoSpot(true)
+		end
+
+		if st.autoFish == true then
+			startAutoFish()
+		elseif st.autoFish == false then
+			stopAutoFish(true)
+		end
+
+		if st.autoSummit == true then
+			startAutoSummit()
+		elseif st.autoSummit == false then
+			stopAutoSummit(true)
+		end
+	end)
+	IsApplyingConfig = false
+	if not silent then
+		notify("ZENXHUB : CONFIG DIMUAT", Color3.fromRGB(120, 220, 140))
+	end
+	return true
+end
+
+local function writeLocalConfig(jsonText)
+	if type(writefile) == "function" then
+		local ok = pcall(function()
+			writefile(ConfigFileName, jsonText)
+		end)
+		if ok then return true end
+	end
+	return false
+end
+
+local function readLocalConfig()
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local exists = false
+		pcall(function() exists = isfile(ConfigFileName) end)
+		if exists then
+			local ok, content = pcall(function() return readfile(ConfigFileName) end)
+			if ok and type(content) == "string" and #content > 0 then
+				return content
+			end
+		end
+	end
+	return nil
+end
+
+local function deleteLocalConfig()
+	local removed = false
+	if type(isfile) == "function" and type(delfile) == "function" then
+		local exists = false
+		pcall(function() exists = isfile(ConfigFileName) end)
+		if exists then
+			local ok = pcall(function() delfile(ConfigFileName) end)
+			if ok then removed = true end
+		end
+	end
+	if not removed and type(writefile) == "function" then
+		pcall(function() writefile(ConfigFileName, "") end)
+	end
+	return removed
+end
+
+local function saveConfigScript(silent)
+	local payload = buildConfigPayload()
+	local okEnc, encoded = pcall(function()
+		return HttpService:JSONEncode(payload)
+	end)
+	if not okEnc or type(encoded) ~= "string" then
+		if not silent then
+			notify("ZENXHUB : GAGAL ENCODE CONFIG", Color3.fromRGB(220, 80, 100))
+		end
+		return false
+	end
+
+	local wroteLocal = writeLocalConfig(encoded)
+	local uploadedCloud = false
+	if isFirebaseConfigured() then
+		local res = dbRequest("PUT", "/zenxhub_configs/" .. tostring(Player.UserId), payload)
+		if res ~= nil then
+			uploadedCloud = true
+		end
+	end
+
+	if wroteLocal or uploadedCloud then
+		ConfigStatusLabel.Text = "CONFIG : TERSIMPAN\nFILE : " .. ConfigFileName
+		if not silent then
+			notify("ZENXHUB : CONFIG DISIMPAN", Color3.fromRGB(120, 220, 140))
+		end
+		return true
+	end
+
+	ConfigStatusLabel.Text = "CONFIG : GAGAL SIMPAN\nFILE : " .. ConfigFileName
+	if not silent then
+		notify("ZENXHUB : FILE SAVE TIDAK SUPPORT", Color3.fromRGB(220, 80, 100))
+	end
+	return false
+end
+
+local function uploadConfigData(silent)
+	local rawLocal = readLocalConfig()
+	if rawLocal then
+		local decOk, decoded = pcall(function()
+			return HttpService:JSONDecode(rawLocal)
+		end)
+		if decOk and type(decoded) == "table" then
+			if isFirebaseConfigured() then
+				pcall(function()
+					dbRequest("PUT", "/zenxhub_configs/" .. tostring(Player.UserId), decoded)
+				end)
+			end
+			applyConfigPayload(decoded, silent)
+			ConfigStatusLabel.Text = "CONFIG : UPLOAD & LOAD OK\nFILE : " .. ConfigFileName
+			return true
+		end
+	end
+
+	if isFirebaseConfigured() then
+		local cloudData = dbRequest("GET", "/zenxhub_configs/" .. tostring(Player.UserId))
+		if type(cloudData) == "table" then
+			local okEnc, encoded = pcall(function()
+				return HttpService:JSONEncode(cloudData)
+			end)
+			if okEnc then
+				writeLocalConfig(encoded)
+			end
+			applyConfigPayload(cloudData, silent)
+			ConfigStatusLabel.Text = "CONFIG : CLOUD LOAD OK\nFILE : " .. ConfigFileName
+			return true
+		end
+	end
+
+	ConfigStatusLabel.Text = "CONFIG : BELUM ADA DATA\nFILE : " .. ConfigFileName
+	if not silent then
+		notify("ZENXHUB : CONFIG TIDAK DITEMUKAN", Color3.fromRGB(220, 80, 100))
+	end
+	return false
+end
+
+local function deleteConfigData()
+	local deletedLocal = deleteLocalConfig()
+	if isFirebaseConfigured() then
+		task.spawn(function()
+			dbRequest("DELETE", "/zenxhub_configs/" .. tostring(Player.UserId))
+		end)
+	end
+	SavedFishingSpot = nil
+	TpSpotButton.Text = "TP TO SPOT (KOSONG)"
+	stopAutoGoSpot(true)
+	ConfigStatusLabel.Text = "CONFIG : TERHAPUS\nFILE : " .. ConfigFileName
+	if deletedLocal or isFirebaseConfigured() then
+		notify("ZENXHUB : CONFIG DIHAPUS", Color3.fromRGB(220, 80, 100))
+	else
+		notify("ZENXHUB : DATA CONFIG DIBERSIHKAN", Color3.fromRGB(250, 200, 90))
+	end
+end
+
+SaveConfigButton.Activated:Connect(function()
+	saveConfigScript(false)
+end)
+
+UploadConfigButton.Activated:Connect(function()
+	uploadConfigData(false)
+end)
+
+AutoLoadConfigButton.Activated:Connect(function()
+	AutoLoadConfigEnabled = not AutoLoadConfigEnabled
+	AutoLoadConfigButton.Text = "AUTOLOAD CONFIG : " .. (AutoLoadConfigEnabled and "ON" or "OFF")
+	notify("ZENXHUB : AUTOLOAD " .. (AutoLoadConfigEnabled and "ON" or "OFF"), Color3.fromRGB(120, 220, 140))
+	if not IsApplyingConfig then
+		saveConfigScript(true)
+	end
+end)
+
+DeleteConfigButton.Activated:Connect(function()
+	deleteConfigData()
+end)
+
+-- AUTO-LOAD CONFIG & AUTO-ENABLE ANTI AFK ON SCRIPT START
+task.defer(function()
+	if not GUI or not GUI.Parent then return end
+	local loaded = false
+	if AutoLoadConfigEnabled then
+		loaded = uploadConfigData(true)
+	end
+	if not loaded and not AntiAfkEnabled then
+		startAntiAfk(true)
+	end
+end)
+
 MinimizeButton.Activated:Connect(function() Main.Visible = false end)
 Logo.Activated:Connect(function() Main.Visible = not Main.Visible end)
 
@@ -1444,6 +2213,8 @@ CloseButton.Activated:Connect(function()
 	end)
 	if FpsConn then pcall(function() FpsConn:Disconnect() end) FpsConn = nil end
 	stopPlayerEsp(true)
+	stopAutoGoSpot(true)
+	stopAutoFish(true)
 	stopAutoSummit(true)
 	stopFly(true)
 	stopWalkSpeed(true)
@@ -1456,6 +2227,7 @@ end)
 
 Player.CharacterAdded:Connect(function(char)
 	cancelActiveTween()
+	CachedTapButton = nil
 	stopFly(true)
 	SavedCanCollide = {}
 	pcall(function()
@@ -1463,6 +2235,18 @@ Player.CharacterAdded:Connect(function(char)
 		if hum and hum.WalkSpeed > 0 then DefaultWalkSpeed = hum.WalkSpeed end
 		if WalkSpeedEnabled then applyWalkSpeedToChar(char) end
 	end)
+	if AutoFishEnabled then
+		task.delay(0.5, function()
+			if AutoFishEnabled then ensureFishingRodEquipped() end
+		end)
+	end
+	if AutoGoSpotEnabled and SavedFishingSpot then
+		task.delay(0.6, function()
+			if AutoGoSpotEnabled and SavedFishingSpot then
+				teleportToCFrame(SavedFishingSpot, false)
+			end
+		end)
+	end
 end)
 
 print("[ZENXHUB] Loaded (" .. tostring(#DefaultSummitWaypoints) .. " default CPs)!")
