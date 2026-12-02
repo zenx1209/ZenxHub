@@ -66,7 +66,7 @@ local RawSummitComponents = {
 	{-9130.3515625,-57.34694290161133,-3911.577880859375,0.9965543746948242,-0.005916863214224577,0.0827309712767601,-0.000022435118808061817,0.9974330067634583,0.07160598039627075,-0.08294227719306946,-0.07136110961437226,0.9939960837364197},
 	{-9115.412109375,-11.606184959411621,-4462.564453125,0.9953189492225647,-0.0036074016243219377,0.09657706320285797,-0.000009591884918336291,0.9992994070053101,0.03742525726556778,-0.09664441645145416,-0.03725099191069603,0.9946216344833374},
 	{-8772.7021484375,36.98530578613281,-4878.1787109375,0.1347116082906723,0.03802277892827988,-0.990155041217804,-0.0000017616787317820127,0.9992635250091553,0.03837231174111366,0.9908848404884338,-0.005167451687157154,0.13461247086524964},
-	{-8036.34521484375,123.4423828125,-4893.65380859375,0.049294035881757739,0.02987944521009922,-0.9983372688293457,-0.0000015029610267447425,0.9995524287223816,0.029915740713477136,0.9987843036651611,-0.0014731670962646604,0.04927201569080353},
+	{-8034.8037109375,122.58358001708985,-4894.35693359375,0.2913154363632202,4.7443695194715477e-8,-0.9566270709037781,-6.713911915312565e-8,1,2.9149328284461263e-8,0.9566270709037781,5.573544825665522e-8,0.2913154363632202},
 	{-7434.05322265625,235.7564697265625,-4893.31982421875,0.109367236495018,0.06194544956088066,-0.9920693635940552,0.0000023041693566483447,0.9980562329292297,0.06231952831149101,0.9940013885498047,-0.006818000227212906,0.10915450751781464},
 	{-6641.7822265625,403.8472900390625,-4878.052734375,0.18209542334079743,0.09567467868328095,-0.9786151647567749,-0.00000432341403211467,0.9952550530433655,0.09730067849159241,0.9832808375358582,-0.017713777720928193,0.1812317967414856},
 	{-6317.65771484375,302.5039978027344,-5385.2177734375,0.9993636608123779,0.0020858391653746368,-0.035607773810625079,-0.00000832961541163968,0.9983023405075073,0.0582449696958065,0.035668812692165378,-0.05820760875940323,0.9976670742034912},
@@ -79,7 +79,7 @@ local RawSummitComponents = {
 	{-4669.8896484375,868.1318359375,-8635.08984375,0.9870198965072632,3.729690445375411e-10,0.16059818863868714,-8.696700998234164e-11,1,-1.7878836189311187e-9,-0.16059818863868714,1.7507099103752922e-9,0.9870198965072632},
 	{-4704.15087890625,965.7195434570313,-8744.7509765625,0.9763426184654236,-0.01229326706379652,0.2158794403076172,-0.000006069984465284506,0.9983810186386108,0.056880317628383639,-0.2162291705608368,-0.05553598701953888,0.9747618436813355},
 	{-4708.44921875,1056.473388671875,-8888.83984375,0.9911429286003113,-0.007484413683414459,0.13258832693099976,-0.000001093112473427027,0.9984101057052612,0.0563669353723526,-0.1327994018793106,-0.05586783215403557,0.9895671010017395},
-	{-4695.48876953125,1156.395751953125,-9341.705078125,0.9996252059936523,0.0010619492968544365,-0.027356164529919626,-0.000005844249699293869,0.9992556571960449,0.03857692703604698,0.027376769110560418,-0.03856230899691582,0.9988811016082764},
+	{-4695.3232421875,1155.3970947265626,-9342.9970703125,0.9998540282249451,0,0.01708734780550003,0,1,0,-0.01708734780550003,0,0.9998540282249451},
 	{-4901.8583984375,1227.758056640625,-9599.3447265625,0.05271616578102112,-0.05849171057343483,0.9968950152397156,0.000006316471626632847,0.9982831478118897,0.05857282131910324,-0.9986095428466797,-0.003081437898799777,0.052626028656959537},
 	{-5071.591796875,1219.81884765625,-9601.1123046875,0.01374118309468031,-0.05263602361083031,0.998519241809845,-0.000017811045836424456,0.9986134767532349,0.052641239017248157,-0.9999055862426758,-0.000741137599106878,0.013721193186938763},
 	{-5893.96240234375,1211.05078125,-9716.4287109375,-0.10553610324859619,-0.07439769804477692,0.9916285276412964,0.000011946506674576085,0.9971972703933716,0.07481677085161209,-0.9944154620170593,0.007907717488706112,-0.10523942857980728},
@@ -379,7 +379,6 @@ local function createRakHolder(name)
 
 	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh)
 	task.defer(refresh)
-
 	return holder, refresh
 end
 
@@ -396,11 +395,9 @@ local function switchRak(activeRak)
 	Rak1Holder.Visible = (activeRak == 1)
 	Rak2Holder.Visible = (activeRak == 2)
 	Rak3Holder.Visible = (activeRak == 3)
-
 	styleRakTab(Rak1Button, activeRak == 1)
 	styleRakTab(Rak2Button, activeRak == 2)
 	styleRakTab(Rak3Button, activeRak == 3)
-
 	if activeRak == 1 then
 		refreshRak1()
 	elseif activeRak == 2 then
@@ -506,18 +503,15 @@ switchRak(1)
 -- REAL-TIME FPS COUNTER
 local frameCount = 0
 local lastFpsUpdate = os.clock()
-
 local FpsConn = RunService.RenderStepped:Connect(function()
 	if not GUI or not GUI.Parent then return end
 	frameCount += 1
 	local now = os.clock()
 	local elapsed = now - lastFpsUpdate
-
 	if elapsed >= 0.5 then
 		local fps = math.round(frameCount / elapsed)
 		frameCount = 0
 		lastFpsUpdate = now
-
 		FpsLabel.Text = "FPS : " .. tostring(fps)
 		if fps >= 50 then
 			FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
@@ -529,17 +523,53 @@ local FpsConn = RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- AUTO CP -> SUMMIT SYSTEM (LANJUT DARI CP TERAKHIR SAAT DI-ON LAGI)
+-- AUTO CP -> SUMMIT SYSTEM (MENGIKUTI POSISI AVATAR SAAT ON / OFF)
 local function collectMountainTargets()
 	return DefaultSummitWaypoints
 end
 
-local function teleportToCFrame(targetCf)
+local function getAvatarRoot()
 	local char = Player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not root or not hum then return false end
+	if root and hum and hum.Health > 0 then
+		return root, hum
+	end
+	return nil, nil
+end
 
+local function findClosestWaypointIndex(targets)
+	local root = getAvatarRoot()
+	if not root or #targets == 0 then
+		return nil
+	end
+
+	local avatarPos = root.Position
+	local closestIdx = 1
+	local bestDist = math.huge
+
+	for i, cf in ipairs(targets) do
+		local dist = (cf.Position - avatarPos).Magnitude
+		if dist < bestDist then
+			bestDist = dist
+			closestIdx = i
+		end
+	end
+
+	return closestIdx, bestDist
+end
+
+local function syncLastCpToAvatar(targets)
+	local closestIdx = findClosestWaypointIndex(targets)
+	if closestIdx then
+		LastCpIndex = closestIdx
+	end
+	return closestIdx
+end
+
+local function teleportToCFrame(targetCf)
+	local root, hum = getAvatarRoot()
+	if not root or not hum then return false end
 	pcall(function()
 		hum.Sit = false
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -553,6 +583,10 @@ local function stopAutoSummit(silent)
 	local wasEnabled = AutoSummitEnabled
 	AutoSummitEnabled = false
 	AutoSummitThread = nil
+
+	local targets = collectMountainTargets()
+	syncLastCpToAvatar(targets)
+
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : OFF"
 	if wasEnabled and not silent then
 		notify("ZENXHUB : AUTO CP OFF (CP " .. tostring(LastCpIndex) .. ")", Color3.fromRGB(220, 80, 100))
@@ -567,11 +601,25 @@ local function startAutoSummit()
 		return
 	end
 
-	if LastCpIndex >= #targets then
-		LastCpIndex = 0
-	end
+	local closestIdx = syncLastCpToAvatar(targets)
+	local startIndex = 1
 
-	local startIndex = math.clamp(LastCpIndex + 1, 1, #targets)
+	if closestIdx then
+		if closestIdx >= #targets then
+			LastCpIndex = 0
+			startIndex = 1
+		else
+			local root = getAvatarRoot()
+			local distToClosest = root and (targets[closestIdx].Position - root.Position).Magnitude or math.huge
+			if distToClosest <= 18 then
+				startIndex = math.clamp(closestIdx + 1, 1, #targets)
+			else
+				startIndex = math.clamp(closestIdx, 1, #targets)
+			end
+		end
+	elseif LastCpIndex > 0 and LastCpIndex < #targets then
+		startIndex = LastCpIndex + 1
+	end
 
 	AutoSummitEnabled = true
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : ON"
@@ -581,13 +629,25 @@ local function startAutoSummit()
 	AutoSummitThread = currentThread
 
 	task.spawn(function()
-		for i = startIndex, #targets do
-			if not (AutoSummitEnabled and AutoSummitThread == currentThread) then break end
-			LastCpIndex = i
-			teleportToCFrame(targets[i])
-			AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (STOP)"
-			task.wait(StepDelay)
+		local i = startIndex
+		while i <= #targets and AutoSummitEnabled and AutoSummitThread == currentThread do
+			local root = getAvatarRoot()
+			if root then
+				local nearestIdx, nearestDist = findClosestWaypointIndex(targets)
+				if nearestIdx and nearestDist and nearestDist > 120 and nearestIdx > i then
+					i = nearestIdx
+				end
+
+				LastCpIndex = i
+				teleportToCFrame(targets[i])
+				AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (STOP)"
+				task.wait(StepDelay)
+				i += 1
+			else
+				task.wait(0.4)
+			end
 		end
+
 		if AutoSummitEnabled and AutoSummitThread == currentThread then
 			LastCpIndex = 0
 			notify("ZENXHUB : SUMMIT SELESAI", Color3.fromRGB(120, 220, 140))
@@ -698,6 +758,7 @@ local function ensurePlayerEsp(targetPlayer)
 		local dist = math.round((root.Position - myRoot.Position).Magnitude)
 		distText = " [" .. tostring(dist) .. "m]"
 	end
+
 	local label = billboard:FindFirstChild("Bg") and billboard.Bg:FindFirstChild("Info")
 	if label then
 		local hubBadge = targetPlayer:GetAttribute(HubTagAttr) and " [ZENX]" or ""
@@ -791,13 +852,11 @@ local function teleportToTargetPlayer()
 		notify("ZENXHUB : PLAYER TIDAK DITEMUKAN", Color3.fromRGB(220, 80, 100))
 		return
 	end
-
 	local targetRoot = targetPlr.Character and targetPlr.Character:FindFirstChild("HumanoidRootPart")
 	if not targetRoot then
 		notify("ZENXHUB : KARAKTER TARGET BELUM SIAP", Color3.fromRGB(220, 80, 100))
 		return
 	end
-
 	local ok = teleportToCFrame(targetRoot.CFrame * CFrame.new(0, 0, -3))
 	if ok then
 		notify("ZENXHUB : TP -> " .. targetPlr.Name, Color3.fromRGB(120, 220, 140))
@@ -848,7 +907,6 @@ local function dbRequest(method, path, payloadTable)
 	if payloadTable ~= nil then
 		reqData.Body = HttpService:JSONEncode(payloadTable)
 	end
-
 	local ok, res = pcall(function()
 		return HttpReq(reqData)
 	end)
@@ -867,7 +925,6 @@ end
 local function appendChatLine(senderName, messageText, isSelf)
 	if ChatUiClosed or not ChatFeedFrame or not ChatFeedFrame.Parent then return end
 	chatMsgOrder += 1
-
 	local line = Instance.new("TextLabel")
 	line.Name = "Msg_" .. tostring(chatMsgOrder)
 	line.LayoutOrder = chatMsgOrder
@@ -894,7 +951,6 @@ end
 local function updateGlobalPresenceAndFetch()
 	if ChatUiClosed then return end
 	local nowUnix = os.time()
-
 	if not isFirebaseConfigured() then
 		OnlineUsersLabel.Text = "[ZENXHUB] User Online : 1"
 		return
@@ -941,7 +997,6 @@ local function updateGlobalPresenceAndFetch()
 			if a.ts == b.ts then return a.id < b.id end
 			return a.ts < b.ts
 		end)
-
 		local startIdx = math.max(1, #batch - 24)
 		for i = startIdx, #batch do
 			local m = batch[i]
@@ -972,7 +1027,6 @@ local function sendGlobalChatMessage()
 	local msgId = tostring(os.time()) .. "_" .. tostring(Player.UserId) .. "_" .. tostring(math.random(1000, 9999))
 	SeenMessageIds[msgId] = true
 	appendChatLine(Player.Name, trimmed, true)
-
 	task.spawn(function()
 		dbRequest("PUT", "/zenxhub_messages/" .. msgId, {
 			name = Player.Name,
@@ -1027,7 +1081,6 @@ local function startFly()
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not root or not hum then return end
-
 	stopFly(true)
 	FlyEnabled = true
 
@@ -1072,7 +1125,6 @@ local function applyWalkSpeedToChar(char)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
 	if WalkSpeedConn then pcall(function() WalkSpeedConn:Disconnect() end) WalkSpeedConn = nil end
-
 	if WalkSpeedEnabled then
 		pcall(function()
 			if hum.WalkSpeed > 0 and hum.WalkSpeed ~= WalkSpeedValue then DefaultWalkSpeed = hum.WalkSpeed end
@@ -1226,14 +1278,11 @@ local function startAntiAfk()
 	AntiAfkButton.Text = "ANTI AFK : ON"
 	notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
 	triggerAntiAfk()
-
 	AntiAfkConn = Player.Idled:Connect(function()
 		if AntiAfkEnabled then triggerAntiAfk() end
 	end)
-
 	local currentThread = coroutine.running()
 	AntiAfkThread = currentThread
-
 	task.spawn(function()
 		while AntiAfkEnabled and AntiAfkThread == currentThread do
 			task.wait(120)
@@ -1255,28 +1304,23 @@ local function stopFpsBoost(silent)
 	local wasEnabled = FpsBoostEnabled
 	FpsBoostEnabled = false
 	SavedState.Objects = SavedState.Objects or {}
-
 	for prop, val in pairs(SavedState.Lighting) do pcall(function() Lighting[prop] = val end) end
 	SavedState.Lighting = {}
-
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if terrain then
 		for prop, val in pairs(SavedState.Terrain) do pcall(function() terrain[prop] = val end) end
 	end
 	SavedState.Terrain = {}
-
 	for obj, props in pairs(SavedState.Objects) do
 		if obj and obj.Parent then
 			for prop, val in pairs(props) do pcall(function() obj[prop] = val end) end
 		end
 	end
 	SavedState.Objects = {}
-
 	if SavedState.QualityLevel ~= nil then
 		pcall(function() UserSettings().GameSettings.SavedQualityLevel = SavedState.QualityLevel end)
 		SavedState.QualityLevel = nil
 	end
-
 	FpsButton.Text = "FPS BOOST : OFF"
 	if wasEnabled and not silent then
 		notify("ZENXHUB : FPS BOOST OFF", Color3.fromRGB(220, 80, 100))
@@ -1288,13 +1332,11 @@ local function startFpsBoost()
 	FpsBoostEnabled = true
 	FpsButton.Text = "FPS BOOST : ON"
 	notify("ZENXHUB : FPS BOOST ON", Color3.fromRGB(120, 220, 140))
-
 	pcall(function()
 		local gs = UserSettings().GameSettings
 		SavedState.QualityLevel = gs.SavedQualityLevel
 		gs.SavedQualityLevel = Enum.SavedQualityLevel.QualityLevel1
 	end)
-
 	pcall(function()
 		SavedState.Lighting.GlobalShadows = Lighting.GlobalShadows
 		Lighting.GlobalShadows = false
@@ -1305,14 +1347,12 @@ local function startFpsBoost()
 		SavedState.Lighting.Brightness = Lighting.Brightness
 		Lighting.Brightness = math.max(Lighting.Brightness, 1.5)
 	end)
-
 	for _, child in ipairs(Lighting:GetChildren()) do
 		if child:IsA("PostEffect") then
 			SavedState.Objects[child] = { Enabled = child.Enabled }
 			pcall(function() child.Enabled = false end)
 		end
 	end
-
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if terrain then
 		for _, prop in ipairs({ "Decoration", "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance", "WaterTransparency" }) do
@@ -1326,7 +1366,6 @@ local function startFpsBoost()
 			terrain.WaterTransparency = 0.4
 		end)
 	end
-
 	for _, obj in ipairs(workspace:GetDescendants()) do
 		if obj:IsA("BasePart") then
 			local saved = {}
