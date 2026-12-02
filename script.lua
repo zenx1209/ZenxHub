@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
 
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
@@ -17,10 +18,28 @@ local AntiAfkEnabled = false
 local AntiAfkConn
 local AntiAfkThread
 
+local FpsBoostEnabled = false
+local SavedState = {
+    Lighting = {},
+    Terrain = {},
+    Objects = {},
+    QualityLevel = nil
+}
+
+local playerGui = Player:WaitForChild("PlayerGui")
+
+-- Hapus GUI lama kalau di-execute ulang
+local oldGui = playerGui:FindFirstChild("ZENXHUB")
+if oldGui then
+    oldGui:Destroy()
+end
+
 local GUI = Instance.new("ScreenGui")
 GUI.Name = "ZENXHUB"
 GUI.ResetOnSpawn = false
-GUI.Parent = Player:WaitForChild("PlayerGui")
+GUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+GUI.DisplayOrder = 999
+GUI.Parent = playerGui
 
 local function corner(obj, radius)
     local c = Instance.new("UICorner")
@@ -141,6 +160,7 @@ Logo.TextColor3 = Color3.fromRGB(190,140,255)
 Logo.Font = Enum.Font.GothamBlack
 Logo.TextSize = 19
 Logo.TextStrokeTransparency = 0.2
+Logo.Visible = true
 Logo.Parent = GUI
 corner(Logo,18)
 outline(Logo)
@@ -148,9 +168,11 @@ drag(Logo,Logo)
 
 -- MENU
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(250,228)
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(250,312)
 Main.Position = UDim2.new(0.5,-125,0.35,0)
 Main.BackgroundColor3 = Color3.fromRGB(8,8,8)
+Main.Visible = true
 Main.Parent = GUI
 corner(Main,12)
 outline(Main)
@@ -166,7 +188,20 @@ Header.Parent = Main
 corner(Header,10)
 drag(Main,Header)
 
--- CLOSE BUTTON
+-- MINIMIZE / KELUAR MENU (TIDAK MENGHILANGKAN GUI / FITUR)
+local MinimizeButton = Instance.new("TextButton")
+MinimizeButton.Name = "MinimizeButton"
+MinimizeButton.Size = UDim2.fromOffset(32,32)
+MinimizeButton.Position = UDim2.new(1,-74,0,5)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(55,42,85)
+MinimizeButton.Text = "-"
+MinimizeButton.TextColor3 = Color3.new(1,1,1)
+MinimizeButton.Font = Enum.Font.GothamBlack
+MinimizeButton.TextSize = 20
+MinimizeButton.Parent = Main
+corner(MinimizeButton,8)
+
+-- CLOSE BUTTON (TUTUP TOTAL ZENXHUB)
 local CloseButton = Instance.new("TextButton")
 CloseButton.Name = "CloseButton"
 CloseButton.Size = UDim2.fromOffset(32,32)
@@ -179,10 +214,23 @@ CloseButton.TextSize = 18
 CloseButton.Parent = Main
 corner(CloseButton,8)
 
+-- FPS COUNTER LABEL
+local FpsLabel = Instance.new("TextLabel")
+FpsLabel.Name = "FpsLabel"
+FpsLabel.Size = UDim2.new(1,-30,0,26)
+FpsLabel.Position = UDim2.fromOffset(15,49)
+FpsLabel.BackgroundColor3 = Color3.fromRGB(20,16,32)
+FpsLabel.Text = "FPS : --"
+FpsLabel.TextColor3 = Color3.fromRGB(120,220,140)
+FpsLabel.Font = Enum.Font.GothamBold
+FpsLabel.TextSize = 13
+FpsLabel.Parent = Main
+corner(FpsLabel,6)
+
 -- FLY BUTTON
 local FlyButton = Instance.new("TextButton")
 FlyButton.Size = UDim2.new(1,-30,0,36)
-FlyButton.Position = UDim2.fromOffset(15,55)
+FlyButton.Position = UDim2.fromOffset(15,83)
 FlyButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
 FlyButton.Text = "FLY : OFF"
 FlyButton.TextColor3 = Color3.new(1,1,1)
@@ -193,7 +241,7 @@ corner(FlyButton,7)
 -- SPEED
 local SpeedBox = Instance.new("TextBox")
 SpeedBox.Size = UDim2.new(1,-30,0,36)
-SpeedBox.Position = UDim2.fromOffset(15,102)
+SpeedBox.Position = UDim2.fromOffset(15,127)
 SpeedBox.BackgroundColor3 = Color3.fromRGB(35,35,35)
 SpeedBox.Text = "50"
 SpeedBox.PlaceholderText = "Fly Speed"
@@ -205,13 +253,50 @@ corner(SpeedBox,7)
 -- ANTI AFK BUTTON
 local AntiAfkButton = Instance.new("TextButton")
 AntiAfkButton.Size = UDim2.new(1,-30,0,36)
-AntiAfkButton.Position = UDim2.fromOffset(15,149)
+AntiAfkButton.Position = UDim2.fromOffset(15,171)
 AntiAfkButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
 AntiAfkButton.Text = "ANTI AFK : OFF"
 AntiAfkButton.TextColor3 = Color3.new(1,1,1)
 AntiAfkButton.Font = Enum.Font.GothamBold
 AntiAfkButton.Parent = Main
 corner(AntiAfkButton,7)
+
+-- FPS BOOSTER + BURIK BUTTON
+local FpsButton = Instance.new("TextButton")
+FpsButton.Size = UDim2.new(1,-30,0,36)
+FpsButton.Position = UDim2.fromOffset(15,215)
+FpsButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+FpsButton.Text = "FPS BOOST : OFF"
+FpsButton.TextColor3 = Color3.new(1,1,1)
+FpsButton.Font = Enum.Font.GothamBold
+FpsButton.Parent = Main
+corner(FpsButton,7)
+
+-- REAL-TIME FPS COUNTER
+local frameCount = 0
+local lastFpsUpdate = os.clock()
+
+local FpsConn = RunService.RenderStepped:Connect(function()
+    if not GUI.Parent then return end
+    frameCount += 1
+    local now = os.clock()
+    local elapsed = now - lastFpsUpdate
+
+    if elapsed >= 0.5 then
+        local fps = math.round(frameCount / elapsed)
+        frameCount = 0
+        lastFpsUpdate = now
+
+        FpsLabel.Text = "FPS : " .. tostring(fps)
+        if fps >= 50 then
+            FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
+        elseif fps >= 30 then
+            FpsLabel.TextColor3 = Color3.fromRGB(250, 200, 90)
+        else
+            FpsLabel.TextColor3 = Color3.fromRGB(220, 80, 100)
+        end
+    end
+end)
 
 -- FLY SYSTEM (IKUT ARAH KAMERA)
 local function stopFly(silent)
@@ -376,15 +461,157 @@ AntiAfkButton.Activated:Connect(function()
     end
 end)
 
--- OPEN / CLOSE MENU
+-- FPS BOOSTER + EFEK AGAK BURIK (SMOOTH & POTATO/RETRO)
+local function stopFpsBoost(silent)
+    local wasEnabled = FpsBoostEnabled
+    FpsBoostEnabled = false
+    SavedState.Objects = SavedState.Objects or {}
+
+    for prop, val in pairs(SavedState.Lighting) do
+        pcall(function() Lighting[prop] = val end)
+    end
+    SavedState.Lighting = {}
+
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if terrain then
+        for prop, val in pairs(SavedState.Terrain) do
+            pcall(function() terrain[prop] = val end)
+        end
+    end
+    SavedState.Terrain = {}
+
+    for obj, props in pairs(SavedState.Objects) do
+        if obj and obj.Parent then
+            for prop, val in pairs(props) do
+                pcall(function() obj[prop] = val end)
+            end
+        end
+    end
+    SavedState.Objects = {}
+
+    if SavedState.QualityLevel ~= nil then
+        pcall(function()
+            UserSettings().GameSettings.SavedQualityLevel = SavedState.QualityLevel
+        end)
+        SavedState.QualityLevel = nil
+    end
+
+    FpsButton.Text = "FPS BOOST : OFF"
+
+    if wasEnabled and not silent then
+        notify("ZENXHUB : FPS BOOST OFF", Color3.fromRGB(220, 80, 100))
+    end
+end
+
+local function startFpsBoost()
+    stopFpsBoost(true)
+    FpsBoostEnabled = true
+    FpsButton.Text = "FPS BOOST : ON"
+    notify("ZENXHUB : FPS BOOST ON", Color3.fromRGB(120, 220, 140))
+
+    pcall(function()
+        local gs = UserSettings().GameSettings
+        SavedState.QualityLevel = gs.SavedQualityLevel
+        gs.SavedQualityLevel = Enum.SavedQualityLevel.QualityLevel1
+    end)
+
+    pcall(function()
+        SavedState.Lighting.GlobalShadows = Lighting.GlobalShadows
+        Lighting.GlobalShadows = false
+    end)
+    pcall(function()
+        SavedState.Lighting.EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale
+        Lighting.EnvironmentSpecularScale = 0
+    end)
+    pcall(function()
+        SavedState.Lighting.EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale
+        Lighting.EnvironmentDiffuseScale = 0
+    end)
+    pcall(function()
+        SavedState.Lighting.Brightness = Lighting.Brightness
+        Lighting.Brightness = math.max(Lighting.Brightness, 1.5)
+    end)
+
+    for _, child in ipairs(Lighting:GetChildren()) do
+        if child:IsA("PostEffect") then
+            SavedState.Objects[child] = { Enabled = child.Enabled }
+            pcall(function() child.Enabled = false end)
+        end
+    end
+
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if terrain then
+        for _, prop in ipairs({ "Decoration", "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance", "WaterTransparency" }) do
+            pcall(function()
+                SavedState.Terrain[prop] = terrain[prop]
+            end)
+        end
+        pcall(function() terrain.Decoration = false end)
+        pcall(function() terrain.WaterWaveSize = 0 end)
+        pcall(function() terrain.WaterWaveSpeed = 0 end)
+        pcall(function() terrain.WaterReflectance = 0 end)
+        pcall(function() terrain.WaterTransparency = 0.4 end)
+    end
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            local saved = {}
+            if obj:IsA("MeshPart") then
+                pcall(function()
+                    saved.TextureID = obj.TextureID
+                    obj.TextureID = ""
+                end)
+            end
+            pcall(function()
+                saved.Material = obj.Material
+                obj.Material = Enum.Material.SmoothPlastic
+            end)
+            pcall(function()
+                saved.CastShadow = obj.CastShadow
+                obj.CastShadow = false
+            end)
+            SavedState.Objects[obj] = saved
+        elseif obj:IsA("Decal") or obj:IsA("Texture") then
+            pcall(function()
+                SavedState.Objects[obj] = { Transparency = obj.Transparency }
+                obj.Transparency = 1
+            end)
+        elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+            pcall(function()
+                SavedState.Objects[obj] = { Enabled = obj.Enabled }
+                obj.Enabled = false
+            end)
+        end
+    end
+end
+
+FpsButton.Activated:Connect(function()
+    if FpsBoostEnabled then
+        stopFpsBoost(false)
+    else
+        startFpsBoost()
+    end
+end)
+
+-- KELUAR MENU SAJA (SEMBUNYIKAN MAIN, LOGO & FITUR TETAP ADA)
+MinimizeButton.Activated:Connect(function()
+    Main.Visible = false
+end)
+
+-- OPEN / CLOSE MENU LEWAT LOGO
 Logo.Activated:Connect(function()
     Main.Visible = not Main.Visible
 end)
 
 -- CLOSE TOTAL ZENXHUB
 CloseButton.Activated:Connect(function()
+    if FpsConn then
+        FpsConn:Disconnect()
+        FpsConn = nil
+    end
     stopFly(true)
     stopAntiAfk(true)
+    stopFpsBoost(true)
     GUI:Destroy()
 end)
 
@@ -392,3 +619,5 @@ end)
 Player.CharacterAdded:Connect(function()
     stopFly(true)
 end)
+
+print("[ZENXHUB] Loaded!")
