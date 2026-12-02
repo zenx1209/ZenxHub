@@ -6,7 +6,10 @@ local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
+
+local FirebaseUrl = "https://zenxhub-chat-default-rtdb.asia-southeast1.firebasedatabase.app"
 
 local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local playerGui = Player:WaitForChild("PlayerGui")
@@ -47,6 +50,12 @@ local AutoSummitEnabled = false
 local AutoSummitThread
 local StepDelay = 1.5
 local LastCpIndex = 0
+
+local PlayerEspEnabled = false
+local EspHolderName = "ZENXHUB_ESP"
+local EspConn
+local EspPlayerAddedConn
+local EspPlayerRemovingConn
 
 local RawSummitComponents = {
 	{-10751.810546875,-381.1889953613281,-2363.719970703125,-1,0,0,0,1,0,0,0,-1},
@@ -93,6 +102,10 @@ local SavedState = {
 	Objects = {},
 	QualityLevel = nil
 }
+
+local ChatUiClosed = false
+local SeenMessageIds = {}
+local HubTagAttr = "ZenxHubUser"
 
 for _, container in ipairs({ playerGui, CoreGui }) do
 	pcall(function()
@@ -239,8 +252,8 @@ drag(Logo, Logo)
 -- MENU
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(250, 290)
-Main.Position = UDim2.new(0.5, -125, 0.18, 0)
+Main.Size = UDim2.fromOffset(266, 325)
+Main.Position = UDim2.new(0.5, -133, 0.16, 0)
 Main.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
 Main.Visible = true
 Main.Parent = GUI
@@ -284,95 +297,211 @@ CloseButton.TextSize = 17
 CloseButton.Parent = Main
 corner(CloseButton, 8)
 
--- SCROLLABLE CONTENT HOLDER
-local ScrollHolder = Instance.new("ScrollingFrame")
-ScrollHolder.Name = "ScrollHolder"
-ScrollHolder.Size = UDim2.new(1, -12, 1, -44)
-ScrollHolder.Position = UDim2.fromOffset(6, 40)
-ScrollHolder.BackgroundTransparency = 1
-ScrollHolder.BorderSizePixel = 0
-ScrollHolder.ScrollBarThickness = 5
-ScrollHolder.ScrollBarImageColor3 = Color3.fromRGB(160, 100, 255)
-ScrollHolder.CanvasSize = UDim2.fromOffset(0, 480)
-ScrollHolder.ClipsDescendants = true
-ScrollHolder.Parent = Main
+-- FPS COUNTER BAR (TETAP TERLIHAT DI ATAS RAK)
+local FpsLabel = Instance.new("TextLabel")
+FpsLabel.Name = "FpsLabel"
+FpsLabel.Size = UDim2.new(1, -16, 0, 22)
+FpsLabel.Position = UDim2.fromOffset(8, 42)
+FpsLabel.BackgroundColor3 = Color3.fromRGB(20, 16, 32)
+FpsLabel.Text = "FPS : --"
+FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
+FpsLabel.Font = Enum.Font.GothamBold
+FpsLabel.TextSize = 12
+FpsLabel.Parent = Main
+corner(FpsLabel, 6)
 
-local ScrollList = Instance.new("UIListLayout")
-ScrollList.Padding = UDim.new(0, 6)
-ScrollList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-ScrollList.SortOrder = Enum.SortOrder.LayoutOrder
-ScrollList.Parent = ScrollHolder
+-- RAK SEPATU (3 KOMPARTEMEN TAB)
+local RakBar = Instance.new("Frame")
+RakBar.Name = "RakBar"
+RakBar.Size = UDim2.new(1, -16, 0, 28)
+RakBar.Position = UDim2.fromOffset(8, 68)
+RakBar.BackgroundColor3 = Color3.fromRGB(16, 14, 24)
+RakBar.Parent = Main
+corner(RakBar, 8)
 
-local ScrollPadding = Instance.new("UIPadding")
-ScrollPadding.PaddingTop = UDim.new(0, 2)
-ScrollPadding.PaddingBottom = UDim.new(0, 10)
-ScrollPadding.PaddingLeft = UDim.new(0, 2)
-ScrollPadding.PaddingRight = UDim.new(0, 8)
-ScrollPadding.Parent = ScrollHolder
+local RakList = Instance.new("UIListLayout")
+RakList.FillDirection = Enum.FillDirection.Horizontal
+RakList.Padding = UDim.new(0, 4)
+RakList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+RakList.VerticalAlignment = Enum.VerticalAlignment.Center
+RakList.Parent = RakBar
 
-local function refreshCanvas()
-	pcall(function()
-		local contentH = ScrollList.AbsoluteContentSize.Y + 18
-		ScrollHolder.CanvasSize = UDim2.fromOffset(0, math.max(contentH, 240))
-	end)
+local function makeRakTab(name, text)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(1 / 3, -4, 1, -4)
+	btn.BackgroundColor3 = Color3.fromRGB(32, 28, 44)
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(185, 180, 205)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 10
+	btn.Parent = RakBar
+	corner(btn, 6)
+	return btn
 end
 
-ScrollList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshCanvas)
+local Rak1Button = makeRakTab("Rak1Button", "AUTO SUMMIT")
+local Rak2Button = makeRakTab("Rak2Button", "SETTINGS")
+local Rak3Button = makeRakTab("Rak3Button", "CHAT GLOBAL")
 
-local function makeButton(order, text, textSize)
+local function createRakHolder(name)
+	local holder = Instance.new("ScrollingFrame")
+	holder.Name = name
+	holder.Size = UDim2.new(1, -12, 1, -104)
+	holder.Position = UDim2.fromOffset(6, 100)
+	holder.BackgroundTransparency = 1
+	holder.BorderSizePixel = 0
+	holder.ScrollBarThickness = 4
+	holder.ScrollBarImageColor3 = Color3.fromRGB(160, 100, 255)
+	holder.CanvasSize = UDim2.fromOffset(0, 240)
+	holder.ClipsDescendants = true
+	holder.Parent = Main
+
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 6)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = holder
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 2)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 2)
+	pad.PaddingRight = UDim.new(0, 6)
+	pad.Parent = holder
+
+	local function refresh()
+		pcall(function()
+			local contentH = list.AbsoluteContentSize.Y + 14
+			holder.CanvasSize = UDim2.fromOffset(0, math.max(contentH, 160))
+		end)
+	end
+
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh)
+	task.defer(refresh)
+
+	return holder, refresh
+end
+
+local Rak1Holder, refreshRak1 = createRakHolder("Rak1Holder")
+local Rak2Holder, refreshRak2 = createRakHolder("Rak2Holder")
+local Rak3Holder, refreshRak3 = createRakHolder("Rak3Holder")
+
+local function styleRakTab(btn, active)
+	btn.BackgroundColor3 = active and Color3.fromRGB(95, 55, 175) or Color3.fromRGB(32, 28, 44)
+	btn.TextColor3 = active and Color3.new(1, 1, 1) or Color3.fromRGB(185, 180, 205)
+end
+
+local function switchRak(activeRak)
+	Rak1Holder.Visible = (activeRak == 1)
+	Rak2Holder.Visible = (activeRak == 2)
+	Rak3Holder.Visible = (activeRak == 3)
+
+	styleRakTab(Rak1Button, activeRak == 1)
+	styleRakTab(Rak2Button, activeRak == 2)
+	styleRakTab(Rak3Button, activeRak == 3)
+
+	if activeRak == 1 then
+		refreshRak1()
+	elseif activeRak == 2 then
+		refreshRak2()
+	elseif activeRak == 3 then
+		refreshRak3()
+	end
+end
+
+Rak1Button.Activated:Connect(function() switchRak(1) end)
+Rak2Button.Activated:Connect(function() switchRak(2) end)
+Rak3Button.Activated:Connect(function() switchRak(3) end)
+
+local function makeButton(parentHolder, order, text, textSize)
 	local b = Instance.new("TextButton")
 	b.LayoutOrder = order
-	b.Size = UDim2.new(1, -8, 0, 32)
+	b.Size = UDim2.new(1, -8, 0, 31)
 	b.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 	b.Text = text
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Font = Enum.Font.GothamBold
-	b.TextSize = textSize or 13
-	b.Parent = ScrollHolder
+	b.TextSize = textSize or 12
+	b.Parent = parentHolder
 	corner(b, 7)
 	return b
 end
 
-local function makeBox(order, text, placeholder)
+local function makeBox(parentHolder, order, text, placeholder)
 	local box = Instance.new("TextBox")
 	box.LayoutOrder = order
-	box.Size = UDim2.new(1, -8, 0, 32)
+	box.Size = UDim2.new(1, -8, 0, 31)
 	box.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 	box.Text = text
 	box.PlaceholderText = placeholder
 	box.TextColor3 = Color3.new(1, 1, 1)
 	box.Font = Enum.Font.GothamBold
-	box.TextSize = 13
-	box.Parent = ScrollHolder
+	box.TextSize = 12
+	box.Parent = parentHolder
 	corner(box, 7)
 	return box
 end
 
--- FPS COUNTER LABEL
-local FpsLabel = Instance.new("TextLabel")
-FpsLabel.Name = "FpsLabel"
-FpsLabel.LayoutOrder = 1
-FpsLabel.Size = UDim2.new(1, -8, 0, 24)
-FpsLabel.BackgroundColor3 = Color3.fromRGB(20, 16, 32)
-FpsLabel.Text = "FPS : --"
-FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
-FpsLabel.Font = Enum.Font.GothamBold
-FpsLabel.TextSize = 13
-FpsLabel.Parent = ScrollHolder
-corner(FpsLabel, 6)
+-- ISI RAK 1 (AUTO SUMMIT) : SUMMIT, ESP & TELEPORT PLAYER
+local AutoSummitButton = makeButton(Rak1Holder, 1, "AUTO CP -> SUMMIT : OFF", 12)
+local DelayBox = makeBox(Rak1Holder, 2, "1.5", "Jeda CP (detik)")
+local PlayerEspButton = makeButton(Rak1Holder, 3, "PLAYER ESP : OFF", 12)
+local TargetUsernameBox = makeBox(Rak1Holder, 4, "", "Target Username")
+local TpPlayerButton = makeButton(Rak1Holder, 5, "TP TO PLAYER", 12)
 
-local AutoSummitButton = makeButton(2, "AUTO CP -> SUMMIT : OFF", 12)
-local DelayBox = makeBox(3, "1.5", "Jeda CP (detik)")
-local FlyButton = makeButton(4, "FLY : OFF", 13)
-local SpeedBox = makeBox(5, "50", "Fly Speed")
-local WalkSpeedButton = makeButton(6, "WALK SPEED : OFF", 13)
-local WalkSpeedBox = makeBox(7, "16", "Walk Speed")
-local InfJumpButton = makeButton(8, "INF JUMP : OFF", 13)
-local NoclipButton = makeButton(9, "NOCLIP : OFF", 13)
-local AntiAfkButton = makeButton(10, "ANTI AFK : OFF", 13)
-local FpsButton = makeButton(11, "FPS BOOST : OFF", 13)
+-- ISI RAK 2 (SETTINGS) : GERAK, ANTI AFK & FPS BOOST
+local FlyButton = makeButton(Rak2Holder, 1, "FLY : OFF", 12)
+local SpeedBox = makeBox(Rak2Holder, 2, "50", "Fly Speed")
+local WalkSpeedButton = makeButton(Rak2Holder, 3, "WALK SPEED : OFF", 12)
+local WalkSpeedBox = makeBox(Rak2Holder, 4, "16", "Walk Speed")
+local InfJumpButton = makeButton(Rak2Holder, 5, "INF JUMP : OFF", 12)
+local NoclipButton = makeButton(Rak2Holder, 6, "NOCLIP : OFF", 12)
+local AntiAfkButton = makeButton(Rak2Holder, 7, "ANTI AFK : OFF", 12)
+local FpsButton = makeButton(Rak2Holder, 8, "FPS BOOST : OFF", 12)
 
-task.defer(refreshCanvas)
+-- ISI RAK 3 (CHAT GLOBAL) : JUMLAH USER AKTIF & CHAT LINTAS SERVER
+local OnlineUsersLabel = Instance.new("TextLabel")
+OnlineUsersLabel.Name = "OnlineUsersLabel"
+OnlineUsersLabel.LayoutOrder = 1
+OnlineUsersLabel.Size = UDim2.new(1, -8, 0, 30)
+OnlineUsersLabel.BackgroundColor3 = Color3.fromRGB(22, 18, 36)
+OnlineUsersLabel.Text = "[ZENXHUB] User Online : 1"
+OnlineUsersLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
+OnlineUsersLabel.Font = Enum.Font.GothamBold
+OnlineUsersLabel.TextSize = 11
+OnlineUsersLabel.TextWrapped = true
+OnlineUsersLabel.Parent = Rak3Holder
+corner(OnlineUsersLabel, 7)
+
+local ChatFeedFrame = Instance.new("ScrollingFrame")
+ChatFeedFrame.Name = "ChatFeedFrame"
+ChatFeedFrame.LayoutOrder = 2
+ChatFeedFrame.Size = UDim2.new(1, -8, 0, 108)
+ChatFeedFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+ChatFeedFrame.BorderSizePixel = 0
+ChatFeedFrame.ScrollBarThickness = 3
+ChatFeedFrame.ScrollBarImageColor3 = Color3.fromRGB(160, 100, 255)
+ChatFeedFrame.CanvasSize = UDim2.fromOffset(0, 108)
+ChatFeedFrame.Parent = Rak3Holder
+corner(ChatFeedFrame, 7)
+
+local ChatFeedLayout = Instance.new("UIListLayout")
+ChatFeedLayout.Padding = UDim.new(0, 4)
+ChatFeedLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ChatFeedLayout.Parent = ChatFeedFrame
+
+local ChatFeedPad = Instance.new("UIPadding")
+ChatFeedPad.PaddingTop = UDim.new(0, 4)
+ChatFeedPad.PaddingBottom = UDim.new(0, 4)
+ChatFeedPad.PaddingLeft = UDim.new(0, 6)
+ChatFeedPad.PaddingRight = UDim.new(0, 6)
+ChatFeedPad.Parent = ChatFeedFrame
+
+local ChatInputBox = makeBox(Rak3Holder, 3, "", "Tulis pesan global...")
+local SendChatButton = makeButton(Rak3Holder, 4, "KIRIM PESAN GLOBAL", 12)
+
+switchRak(1)
 
 -- REAL-TIME FPS COUNTER
 local frameCount = 0
@@ -475,6 +604,409 @@ DelayBox.FocusLost:Connect(function()
 	local val = tonumber(DelayBox.Text)
 	if val then StepDelay = math.clamp(val, 0.2, 15) end
 	DelayBox.Text = tostring(StepDelay)
+end)
+
+-- PLAYER ESP SYSTEM
+local function clearPlayerEspVisuals(targetPlayer)
+	if not uiParent then return end
+	if targetPlayer then
+		local existing = uiParent:FindFirstChild(EspHolderName .. "_" .. tostring(targetPlayer.UserId))
+		if existing then pcall(function() existing:Destroy() end) end
+	else
+		for _, child in ipairs(uiParent:GetChildren()) do
+			if string.sub(child.Name, 1, #EspHolderName + 1) == EspHolderName .. "_" then
+				pcall(function() child:Destroy() end)
+			end
+		end
+	end
+end
+
+local function ensurePlayerEsp(targetPlayer)
+	if not PlayerEspEnabled or not targetPlayer or targetPlayer == Player then return end
+	local char = targetPlayer.Character
+	local head = char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not head or not root then
+		clearPlayerEspVisuals(targetPlayer)
+		return
+	end
+
+	local folderName = EspHolderName .. "_" .. tostring(targetPlayer.UserId)
+	local folder = uiParent:FindFirstChild(folderName)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = folderName
+		folder.Parent = uiParent
+	end
+
+	local highlight = folder:FindFirstChildOfClass("Highlight")
+	if not highlight then
+		highlight = Instance.new("Highlight")
+		highlight.Name = "EspHighlight"
+		highlight.FillColor = Color3.fromRGB(160, 100, 255)
+		highlight.OutlineColor = Color3.fromRGB(220, 190, 255)
+		highlight.FillTransparency = 0.72
+		highlight.OutlineTransparency = 0.1
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Parent = folder
+	end
+	if highlight.Adornee ~= char then
+		highlight.Adornee = char
+	end
+
+	local billboard = folder:FindFirstChildOfClass("BillboardGui")
+	if not billboard then
+		billboard = Instance.new("BillboardGui")
+		billboard.Name = "EspTag"
+		billboard.Size = UDim2.fromOffset(160, 34)
+		billboard.StudsOffset = Vector3.new(0, 2.4, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 2500
+		billboard.Parent = folder
+
+		local bg = Instance.new("Frame")
+		bg.Name = "Bg"
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(16, 12, 26)
+		bg.BackgroundTransparency = 0.25
+		bg.Parent = billboard
+		corner(bg, 6)
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(160, 100, 255)
+		stroke.Thickness = 1.2
+		stroke.Parent = bg
+
+		local label = Instance.new("TextLabel")
+		label.Name = "Info"
+		label.Size = UDim2.new(1, -6, 1, 0)
+		label.Position = UDim2.fromOffset(3, 0)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 11
+		label.TextWrapped = true
+		label.Parent = bg
+	end
+	if billboard.Adornee ~= head then
+		billboard.Adornee = head
+	end
+
+	local myRoot = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+	local distText = ""
+	if myRoot then
+		local dist = math.round((root.Position - myRoot.Position).Magnitude)
+		distText = " [" .. tostring(dist) .. "m]"
+	end
+	local label = billboard:FindFirstChild("Bg") and billboard.Bg:FindFirstChild("Info")
+	if label then
+		local hubBadge = targetPlayer:GetAttribute(HubTagAttr) and " [ZENX]" or ""
+		label.Text = targetPlayer.Name .. hubBadge .. distText
+	end
+end
+
+local function updateAllPlayerEsp()
+	if not PlayerEspEnabled then return end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= Player then
+			pcall(function() ensurePlayerEsp(plr) end)
+		end
+	end
+end
+
+local function stopPlayerEsp(silent)
+	local wasEnabled = PlayerEspEnabled
+	PlayerEspEnabled = false
+	if EspConn then pcall(function() EspConn:Disconnect() end) EspConn = nil end
+	if EspPlayerAddedConn then pcall(function() EspPlayerAddedConn:Disconnect() end) EspPlayerAddedConn = nil end
+	if EspPlayerRemovingConn then pcall(function() EspPlayerRemovingConn:Disconnect() end) EspPlayerRemovingConn = nil end
+	clearPlayerEspVisuals()
+	PlayerEspButton.Text = "PLAYER ESP : OFF"
+	if wasEnabled and not silent then
+		notify("ZENXHUB : PLAYER ESP OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startPlayerEsp()
+	stopPlayerEsp(true)
+	PlayerEspEnabled = true
+	PlayerEspButton.Text = "PLAYER ESP : ON"
+	notify("ZENXHUB : PLAYER ESP ON", Color3.fromRGB(120, 220, 140))
+	updateAllPlayerEsp()
+
+	EspPlayerAddedConn = Players.PlayerAdded:Connect(function(plr)
+		if PlayerEspEnabled then
+			task.delay(0.5, function()
+				if PlayerEspEnabled then ensurePlayerEsp(plr) end
+			end)
+		end
+	end)
+
+	EspPlayerRemovingConn = Players.PlayerRemoving:Connect(function(plr)
+		clearPlayerEspVisuals(plr)
+	end)
+
+	local lastEspTick = 0
+	EspConn = RunService.Heartbeat:Connect(function()
+		if not PlayerEspEnabled then return end
+		local now = os.clock()
+		if now - lastEspTick >= 0.25 then
+			lastEspTick = now
+			updateAllPlayerEsp()
+		end
+	end)
+end
+
+PlayerEspButton.Activated:Connect(function()
+	if PlayerEspEnabled then stopPlayerEsp(false) else startPlayerEsp() end
+end)
+
+-- TELEPORT TO PLAYER BY USERNAME
+local function findPlayerByQuery(query)
+	local cleaned = string.match(tostring(query or ""), "^%s*(.-)%s*$")
+	if cleaned == "" then return nil end
+	local lowerQuery = string.lower(cleaned)
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= Player and string.lower(plr.Name) == lowerQuery then
+			return plr
+		end
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= Player and string.find(string.lower(plr.Name), lowerQuery, 1, true) then
+			return plr
+		end
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= Player and string.find(string.lower(plr.DisplayName or ""), lowerQuery, 1, true) then
+			return plr
+		end
+	end
+	return nil
+end
+
+local function teleportToTargetPlayer()
+	local targetPlr = findPlayerByQuery(TargetUsernameBox.Text)
+	if not targetPlr then
+		notify("ZENXHUB : PLAYER TIDAK DITEMUKAN", Color3.fromRGB(220, 80, 100))
+		return
+	end
+
+	local targetRoot = targetPlr.Character and targetPlr.Character:FindFirstChild("HumanoidRootPart")
+	if not targetRoot then
+		notify("ZENXHUB : KARAKTER TARGET BELUM SIAP", Color3.fromRGB(220, 80, 100))
+		return
+	end
+
+	local ok = teleportToCFrame(targetRoot.CFrame * CFrame.new(0, 0, -3))
+	if ok then
+		notify("ZENXHUB : TP -> " .. targetPlr.Name, Color3.fromRGB(120, 220, 140))
+	else
+		notify("ZENXHUB : GAGAL TP", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+TpPlayerButton.Activated:Connect(function()
+	teleportToTargetPlayer()
+end)
+
+TargetUsernameBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		teleportToTargetPlayer()
+	end
+end)
+
+-- CHAT GLOBAL & JUMLAH PENGGUNA AKTIF (FIREBASE REALTIME DATABASE)
+local chatMsgOrder = 0
+
+local function getExecutorHttpRequest()
+	if type(request) == "function" then return request end
+	if type(http_request) == "function" then return http_request end
+	if type(syn) == "table" and type(syn.request) == "function" then return syn.request end
+	if type(http) == "table" and type(http.request) == "function" then return http.request end
+	return nil
+end
+
+local HttpReq = getExecutorHttpRequest()
+
+local function isFirebaseConfigured()
+	return type(FirebaseUrl) == "string"
+		and FirebaseUrl ~= ""
+		and not string.find(FirebaseUrl, "ISI-URL-FIREBASE-KAMU", 1, true)
+		and HttpReq ~= nil
+end
+
+local function dbRequest(method, path, payloadTable)
+	if not isFirebaseConfigured() then return nil end
+	local cleanBase = string.gsub(FirebaseUrl, "/+$", "")
+	local url = cleanBase .. path .. ".json"
+	local reqData = {
+		Url = url,
+		Method = method,
+		Headers = { ["Content-Type"] = "application/json" }
+	}
+	if payloadTable ~= nil then
+		reqData.Body = HttpService:JSONEncode(payloadTable)
+	end
+
+	local ok, res = pcall(function()
+		return HttpReq(reqData)
+	end)
+	if not ok or type(res) ~= "table" then return nil end
+	local code = res.StatusCode or res.status_code or 200
+	if code < 200 or code >= 300 then return nil end
+	if type(res.Body) == "string" and #res.Body > 0 and res.Body ~= "null" then
+		local decOk, decoded = pcall(function()
+			return HttpService:JSONDecode(res.Body)
+		end)
+		if decOk then return decoded end
+	end
+	return nil
+end
+
+local function appendChatLine(senderName, messageText, isSelf)
+	if ChatUiClosed or not ChatFeedFrame or not ChatFeedFrame.Parent then return end
+	chatMsgOrder += 1
+
+	local line = Instance.new("TextLabel")
+	line.Name = "Msg_" .. tostring(chatMsgOrder)
+	line.LayoutOrder = chatMsgOrder
+	line.Size = UDim2.new(1, -4, 0, 16)
+	line.AutomaticSize = Enum.AutomaticSize.Y
+	line.BackgroundTransparency = 1
+	line.TextWrapped = true
+	line.TextXAlignment = Enum.TextXAlignment.Left
+	line.Font = Enum.Font.GothamBold
+	line.TextSize = 11
+	line.TextColor3 = isSelf and Color3.fromRGB(210, 180, 255) or Color3.new(1, 1, 1)
+	line.Text = "[ZENXHUB] " .. tostring(senderName) .. ": " .. tostring(messageText)
+	line.Parent = ChatFeedFrame
+
+	task.defer(function()
+		pcall(function()
+			local h = ChatFeedLayout.AbsoluteContentSize.Y + 8
+			ChatFeedFrame.CanvasSize = UDim2.fromOffset(0, math.max(h, 108))
+			ChatFeedFrame.CanvasPosition = Vector2.new(0, math.max(0, h - ChatFeedFrame.AbsoluteSize.Y))
+		end)
+	end)
+end
+
+local function updateGlobalPresenceAndFetch()
+	if ChatUiClosed then return end
+	local nowUnix = os.time()
+
+	if not isFirebaseConfigured() then
+		OnlineUsersLabel.Text = "[ZENXHUB] User Online : 1"
+		return
+	end
+
+	dbRequest("PUT", "/zenxhub_online/" .. tostring(Player.UserId), {
+		name = Player.Name,
+		ts = nowUnix
+	})
+
+	local onlineData = dbRequest("GET", "/zenxhub_online")
+	local activeCount = 0
+	if type(onlineData) == "table" then
+		for uid, info in pairs(onlineData) do
+			if type(info) == "table" then
+				local lastSeen = tonumber(info.ts) or 0
+				if (nowUnix - lastSeen) <= 25 then
+					activeCount += 1
+				elseif tostring(uid) ~= tostring(Player.UserId) and (nowUnix - lastSeen) > 60 then
+					dbRequest("DELETE", "/zenxhub_online/" .. tostring(uid))
+				end
+			end
+		end
+	end
+	if activeCount < 1 then
+		activeCount = 1
+	end
+	OnlineUsersLabel.Text = "[ZENXHUB] User Online : " .. tostring(activeCount)
+
+	local msgData = dbRequest("GET", "/zenxhub_messages")
+	if type(msgData) == "table" then
+		local batch = {}
+		for key, item in pairs(msgData) do
+			if type(item) == "table" and type(item.name) == "string" and type(item.text) == "string" then
+				table.insert(batch, {
+					id = tostring(key),
+					name = item.name,
+					text = item.text,
+					ts = tonumber(item.ts) or 0
+				})
+			end
+		end
+		table.sort(batch, function(a, b)
+			if a.ts == b.ts then return a.id < b.id end
+			return a.ts < b.ts
+		end)
+
+		local startIdx = math.max(1, #batch - 24)
+		for i = startIdx, #batch do
+			local m = batch[i]
+			if not SeenMessageIds[m.id] then
+				SeenMessageIds[m.id] = true
+				appendChatLine(m.name, m.text, m.name == Player.Name)
+			end
+		end
+	end
+end
+
+local function sendGlobalChatMessage()
+	if ChatUiClosed then return end
+	local raw = tostring(ChatInputBox.Text or "")
+	local trimmed = string.match(raw, "^%s*(.-)%s*$")
+	if trimmed == "" then return end
+	if #trimmed > 160 then
+		trimmed = string.sub(trimmed, 1, 160)
+	end
+	ChatInputBox.Text = ""
+
+	if not isFirebaseConfigured() then
+		appendChatLine(Player.Name, trimmed, true)
+		notify("ZENXHUB : HTTP EXECUTOR TIDAK TERSEDIA", Color3.fromRGB(250, 200, 90))
+		return
+	end
+
+	local msgId = tostring(os.time()) .. "_" .. tostring(Player.UserId) .. "_" .. tostring(math.random(1000, 9999))
+	SeenMessageIds[msgId] = true
+	appendChatLine(Player.Name, trimmed, true)
+
+	task.spawn(function()
+		dbRequest("PUT", "/zenxhub_messages/" .. msgId, {
+			name = Player.Name,
+			text = trimmed,
+			ts = os.time()
+		})
+	end)
+end
+
+SendChatButton.Activated:Connect(function()
+	sendGlobalChatMessage()
+end)
+
+ChatInputBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		sendGlobalChatMessage()
+	end
+end)
+
+pcall(function()
+	Player:SetAttribute(HubTagAttr, true)
+end)
+
+if not isFirebaseConfigured() then
+	appendChatLine("SYSTEM", "Executor tidak mendukung fungsi request HTTP eksternal.", false)
+else
+	appendChatLine("SYSTEM", "Terhubung ke Global Chat ZENXHUB!", false)
+end
+
+task.spawn(function()
+	while not ChatUiClosed and GUI and GUI.Parent do
+		pcall(updateGlobalPresenceAndFetch)
+		task.wait(3)
+	end
 end)
 
 -- FLY SYSTEM
@@ -830,7 +1362,13 @@ MinimizeButton.Activated:Connect(function() Main.Visible = false end)
 Logo.Activated:Connect(function() Main.Visible = not Main.Visible end)
 
 CloseButton.Activated:Connect(function()
+	ChatUiClosed = true
+	pcall(function() Player:SetAttribute(HubTagAttr, nil) end)
+	task.spawn(function()
+		dbRequest("DELETE", "/zenxhub_online/" .. tostring(Player.UserId))
+	end)
 	if FpsConn then pcall(function() FpsConn:Disconnect() end) FpsConn = nil end
+	stopPlayerEsp(true)
 	stopAutoSummit(true)
 	stopFly(true)
 	stopWalkSpeed(true)
