@@ -5,14 +5,20 @@ local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 
-local Player = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
+local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local playerGui = Player:WaitForChild("PlayerGui")
 
 local FlyEnabled = false
 local FlySpeed = 50
 local Connection
 local BV, BG
+
+local WalkSpeedEnabled = false
+local WalkSpeedValue = 16
+local DefaultWalkSpeed = 16
+local WalkSpeedConn
 
 local AntiAfkEnabled = false
 local AntiAfkConn
@@ -20,38 +26,35 @@ local AntiAfkThread
 
 local FpsBoostEnabled = false
 local SavedState = {
-    Lighting = {},
-    Terrain = {},
-    Objects = {},
-    QualityLevel = nil
+	Lighting = {},
+	Terrain = {},
+	Objects = {},
+	QualityLevel = nil
 }
 
-local playerGui = Player:WaitForChild("PlayerGui")
-
--- Hapus GUI lama kalau di-execute ulang
 local oldGui = playerGui:FindFirstChild("ZENXHUB")
 if oldGui then
-    oldGui:Destroy()
+	pcall(function() oldGui:Destroy() end)
 end
 
 local GUI = Instance.new("ScreenGui")
 GUI.Name = "ZENXHUB"
 GUI.ResetOnSpawn = false
 GUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-GUI.DisplayOrder = 999
+GUI.DisplayOrder = 9999
 GUI.Parent = playerGui
 
 local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0,radius)
-    c.Parent = obj
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = obj
 end
 
 local function outline(obj)
-    local s = Instance.new("UIStroke")
-    s.Color = Color3.fromRGB(160,100,255)
-    s.Thickness = 1.5
-    s.Parent = obj
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.fromRGB(160, 100, 255)
+	s.Thickness = 1.5
+	s.Parent = obj
 end
 
 -- NOTIFIKASI
@@ -69,555 +72,678 @@ NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 NotifLayout.Parent = NotifHolder
 
 local function notify(text, accentColor)
-    local card = Instance.new("Frame")
-    card.Size = UDim2.fromOffset(210, 34)
-    card.BackgroundColor3 = Color3.fromRGB(18, 14, 28)
-    card.BackgroundTransparency = 1
-    card.Parent = NotifHolder
-    corner(card, 8)
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromOffset(210, 34)
+	card.BackgroundColor3 = Color3.fromRGB(18, 14, 28)
+	card.BackgroundTransparency = 1
+	card.Parent = NotifHolder
+	corner(card, 8)
 
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
-    stroke.Thickness = 1.4
-    stroke.Transparency = 1
-    stroke.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
+	stroke.Thickness = 1.4
+	stroke.Transparency = 1
+	stroke.Parent = card
 
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -14, 1, 0)
-    label.Position = UDim2.fromOffset(7, 0)
-    label.BackgroundTransparency = 1
-    label.Text = text
-    label.TextColor3 = Color3.new(1, 1, 1)
-    label.TextTransparency = 1
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = 13
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = card
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, -14, 1, 0)
+	label.Position = UDim2.fromOffset(7, 0)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 13
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = card
 
-    local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
-    TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
-    TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
+	local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
+	TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
+	TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
 
-    task.delay(2.2, function()
-        if not card.Parent then return end
-        local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-        local t1 = TweenService:Create(card, tweenInfoOut, { BackgroundTransparency = 1 })
-        local t2 = TweenService:Create(stroke, tweenInfoOut, { Transparency = 1 })
-        local t3 = TweenService:Create(label, tweenInfoOut, { TextTransparency = 1 })
-        t1:Play()
-        t2:Play()
-        t3:Play()
-        t1.Completed:Wait()
-        if card.Parent then
-            card:Destroy()
-        end
-    end)
+	task.delay(2.2, function()
+		if not card.Parent then return end
+		local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local t1 = TweenService:Create(card, tweenInfoOut, { BackgroundTransparency = 1 })
+		local t2 = TweenService:Create(stroke, tweenInfoOut, { Transparency = 1 })
+		local t3 = TweenService:Create(label, tweenInfoOut, { TextTransparency = 1 })
+		t1:Play()
+		t2:Play()
+		t3:Play()
+		t1.Completed:Wait()
+		if card.Parent then
+			card:Destroy()
+		end
+	end)
 end
 
 -- DRAG
 local function drag(obj, handle)
-    local active, start, original
+	local active, start, original
 
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            active = true
-            start = input.Position
-            original = obj.Position
-        end
-    end)
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			active = true
+			start = input.Position
+			original = obj.Position
+		end
+	end)
 
-    game:GetService("UserInputService").InputChanged:Connect(function(input)
-        if active and (
-            input.UserInputType == Enum.UserInputType.Touch
-            or input.UserInputType == Enum.UserInputType.MouseMovement
-        ) then
-            local d = input.Position - start
-            obj.Position = UDim2.new(
-                original.X.Scale, original.X.Offset+d.X,
-                original.Y.Scale, original.Y.Offset+d.Y
-            )
-        end
-    end)
+	UserInputService.InputChanged:Connect(function(input)
+		if active and (
+			input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseMovement
+		) then
+			local d = input.Position - start
+			obj.Position = UDim2.new(
+				original.X.Scale, original.X.Offset + d.X,
+				original.Y.Scale, original.Y.Offset + d.Y
+			)
+		end
+	end)
 
-    game:GetService("UserInputService").InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            active = false
-        end
-    end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			active = false
+		end
+	end)
 end
 
 -- LOGO ZENXH
 local Logo = Instance.new("TextButton")
 Logo.Name = "Logo"
-Logo.Size = UDim2.fromOffset(75,75)
-Logo.Position = UDim2.new(0,20,0.4,0)
-Logo.BackgroundColor3 = Color3.fromRGB(20,12,45)
+Logo.Size = UDim2.fromOffset(75, 75)
+Logo.Position = UDim2.new(0, 20, 0.35, 0)
+Logo.BackgroundColor3 = Color3.fromRGB(20, 12, 45)
 Logo.Text = "ZenxH"
-Logo.TextColor3 = Color3.fromRGB(190,140,255)
+Logo.TextColor3 = Color3.fromRGB(190, 140, 255)
 Logo.Font = Enum.Font.GothamBlack
 Logo.TextSize = 19
 Logo.TextStrokeTransparency = 0.2
 Logo.Visible = true
 Logo.Parent = GUI
-corner(Logo,18)
+corner(Logo, 18)
 outline(Logo)
-drag(Logo,Logo)
+drag(Logo, Logo)
 
 -- MENU
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(250,312)
-Main.Position = UDim2.new(0.5,-125,0.35,0)
-Main.BackgroundColor3 = Color3.fromRGB(8,8,8)
+Main.Size = UDim2.fromOffset(250, 355)
+Main.Position = UDim2.new(0.5, -125, 0.16, 0)
+Main.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
 Main.Visible = true
 Main.Parent = GUI
-corner(Main,12)
+corner(Main, 12)
 outline(Main)
 
 local Header = Instance.new("TextLabel")
-Header.Size = UDim2.new(1,0,0,42)
-Header.BackgroundColor3 = Color3.fromRGB(25,20,40)
+Header.Size = UDim2.new(1, 0, 0, 38)
+Header.BackgroundColor3 = Color3.fromRGB(25, 20, 40)
 Header.Text = "ZENXHUB"
-Header.TextColor3 = Color3.fromRGB(190,140,255)
+Header.TextColor3 = Color3.fromRGB(190, 140, 255)
 Header.Font = Enum.Font.GothamBold
 Header.TextSize = 18
 Header.Parent = Main
-corner(Header,10)
-drag(Main,Header)
+corner(Header, 10)
+drag(Main, Header)
 
--- MINIMIZE / KELUAR MENU (TIDAK MENGHILANGKAN GUI / FITUR)
+-- MINIMIZE / KELUAR MENU
 local MinimizeButton = Instance.new("TextButton")
 MinimizeButton.Name = "MinimizeButton"
-MinimizeButton.Size = UDim2.fromOffset(32,32)
-MinimizeButton.Position = UDim2.new(1,-74,0,5)
-MinimizeButton.BackgroundColor3 = Color3.fromRGB(55,42,85)
+MinimizeButton.Size = UDim2.fromOffset(30, 30)
+MinimizeButton.Position = UDim2.new(1, -68, 0, 4)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(55, 42, 85)
 MinimizeButton.Text = "-"
-MinimizeButton.TextColor3 = Color3.new(1,1,1)
+MinimizeButton.TextColor3 = Color3.new(1, 1, 1)
 MinimizeButton.Font = Enum.Font.GothamBlack
 MinimizeButton.TextSize = 20
 MinimizeButton.Parent = Main
-corner(MinimizeButton,8)
+corner(MinimizeButton, 8)
 
--- CLOSE BUTTON (TUTUP TOTAL ZENXHUB)
+-- CLOSE BUTTON
 local CloseButton = Instance.new("TextButton")
 CloseButton.Name = "CloseButton"
-CloseButton.Size = UDim2.fromOffset(32,32)
-CloseButton.Position = UDim2.new(1,-38,0,5)
-CloseButton.BackgroundColor3 = Color3.fromRGB(210,45,65)
+CloseButton.Size = UDim2.fromOffset(30, 30)
+CloseButton.Position = UDim2.new(1, -34, 0, 4)
+CloseButton.BackgroundColor3 = Color3.fromRGB(210, 45, 65)
 CloseButton.Text = "X"
-CloseButton.TextColor3 = Color3.new(1,1,1)
+CloseButton.TextColor3 = Color3.new(1, 1, 1)
 CloseButton.Font = Enum.Font.GothamBlack
-CloseButton.TextSize = 18
+CloseButton.TextSize = 17
 CloseButton.Parent = Main
-corner(CloseButton,8)
+corner(CloseButton, 8)
 
 -- FPS COUNTER LABEL
 local FpsLabel = Instance.new("TextLabel")
 FpsLabel.Name = "FpsLabel"
-FpsLabel.Size = UDim2.new(1,-30,0,26)
-FpsLabel.Position = UDim2.fromOffset(15,49)
-FpsLabel.BackgroundColor3 = Color3.fromRGB(20,16,32)
+FpsLabel.Size = UDim2.new(1, -28, 0, 24)
+FpsLabel.Position = UDim2.fromOffset(14, 44)
+FpsLabel.BackgroundColor3 = Color3.fromRGB(20, 16, 32)
 FpsLabel.Text = "FPS : --"
-FpsLabel.TextColor3 = Color3.fromRGB(120,220,140)
+FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
 FpsLabel.Font = Enum.Font.GothamBold
 FpsLabel.TextSize = 13
 FpsLabel.Parent = Main
-corner(FpsLabel,6)
+corner(FpsLabel, 6)
 
 -- FLY BUTTON
 local FlyButton = Instance.new("TextButton")
-FlyButton.Size = UDim2.new(1,-30,0,36)
-FlyButton.Position = UDim2.fromOffset(15,83)
-FlyButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+FlyButton.Size = UDim2.new(1, -28, 0, 32)
+FlyButton.Position = UDim2.fromOffset(14, 74)
+FlyButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 FlyButton.Text = "FLY : OFF"
-FlyButton.TextColor3 = Color3.new(1,1,1)
+FlyButton.TextColor3 = Color3.new(1, 1, 1)
 FlyButton.Font = Enum.Font.GothamBold
+FlyButton.TextSize = 13
 FlyButton.Parent = Main
-corner(FlyButton,7)
+corner(FlyButton, 7)
 
--- SPEED
+-- FLY SPEED
 local SpeedBox = Instance.new("TextBox")
-SpeedBox.Size = UDim2.new(1,-30,0,36)
-SpeedBox.Position = UDim2.fromOffset(15,127)
-SpeedBox.BackgroundColor3 = Color3.fromRGB(35,35,35)
+SpeedBox.Size = UDim2.new(1, -28, 0, 32)
+SpeedBox.Position = UDim2.fromOffset(14, 112)
+SpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 SpeedBox.Text = "50"
 SpeedBox.PlaceholderText = "Fly Speed"
-SpeedBox.TextColor3 = Color3.new(1,1,1)
+SpeedBox.TextColor3 = Color3.new(1, 1, 1)
 SpeedBox.Font = Enum.Font.GothamBold
+SpeedBox.TextSize = 13
 SpeedBox.Parent = Main
-corner(SpeedBox,7)
+corner(SpeedBox, 7)
+
+-- WALK SPEED BUTTON
+local WalkSpeedButton = Instance.new("TextButton")
+WalkSpeedButton.Size = UDim2.new(1, -28, 0, 32)
+WalkSpeedButton.Position = UDim2.fromOffset(14, 150)
+WalkSpeedButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+WalkSpeedButton.Text = "WALK SPEED : OFF"
+WalkSpeedButton.TextColor3 = Color3.new(1, 1, 1)
+WalkSpeedButton.Font = Enum.Font.GothamBold
+WalkSpeedButton.TextSize = 13
+WalkSpeedButton.Parent = Main
+corner(WalkSpeedButton, 7)
+
+-- WALK SPEED BOX
+local WalkSpeedBox = Instance.new("TextBox")
+WalkSpeedBox.Size = UDim2.new(1, -28, 0, 32)
+WalkSpeedBox.Position = UDim2.fromOffset(14, 188)
+WalkSpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+WalkSpeedBox.Text = "16"
+WalkSpeedBox.PlaceholderText = "Walk Speed"
+WalkSpeedBox.TextColor3 = Color3.new(1, 1, 1)
+WalkSpeedBox.Font = Enum.Font.GothamBold
+WalkSpeedBox.TextSize = 13
+WalkSpeedBox.Parent = Main
+corner(WalkSpeedBox, 7)
 
 -- ANTI AFK BUTTON
 local AntiAfkButton = Instance.new("TextButton")
-AntiAfkButton.Size = UDim2.new(1,-30,0,36)
-AntiAfkButton.Position = UDim2.fromOffset(15,171)
-AntiAfkButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+AntiAfkButton.Size = UDim2.new(1, -28, 0, 32)
+AntiAfkButton.Position = UDim2.fromOffset(14, 226)
+AntiAfkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 AntiAfkButton.Text = "ANTI AFK : OFF"
-AntiAfkButton.TextColor3 = Color3.new(1,1,1)
+AntiAfkButton.TextColor3 = Color3.new(1, 1, 1)
 AntiAfkButton.Font = Enum.Font.GothamBold
+AntiAfkButton.TextSize = 13
 AntiAfkButton.Parent = Main
-corner(AntiAfkButton,7)
+corner(AntiAfkButton, 7)
 
 -- FPS BOOSTER + BURIK BUTTON
 local FpsButton = Instance.new("TextButton")
-FpsButton.Size = UDim2.new(1,-30,0,36)
-FpsButton.Position = UDim2.fromOffset(15,215)
-FpsButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+FpsButton.Size = UDim2.new(1, -28, 0, 32)
+FpsButton.Position = UDim2.fromOffset(14, 264)
+FpsButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 FpsButton.Text = "FPS BOOST : OFF"
-FpsButton.TextColor3 = Color3.new(1,1,1)
+FpsButton.TextColor3 = Color3.new(1, 1, 1)
 FpsButton.Font = Enum.Font.GothamBold
+FpsButton.TextSize = 13
 FpsButton.Parent = Main
-corner(FpsButton,7)
+corner(FpsButton, 7)
 
 -- REAL-TIME FPS COUNTER
 local frameCount = 0
 local lastFpsUpdate = os.clock()
 
 local FpsConn = RunService.RenderStepped:Connect(function()
-    if not GUI.Parent then return end
-    frameCount += 1
-    local now = os.clock()
-    local elapsed = now - lastFpsUpdate
+	if not GUI or not GUI.Parent then return end
+	frameCount += 1
+	local now = os.clock()
+	local elapsed = now - lastFpsUpdate
 
-    if elapsed >= 0.5 then
-        local fps = math.round(frameCount / elapsed)
-        frameCount = 0
-        lastFpsUpdate = now
+	if elapsed >= 0.5 then
+		local fps = math.round(frameCount / elapsed)
+		frameCount = 0
+		lastFpsUpdate = now
 
-        FpsLabel.Text = "FPS : " .. tostring(fps)
-        if fps >= 50 then
-            FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
-        elseif fps >= 30 then
-            FpsLabel.TextColor3 = Color3.fromRGB(250, 200, 90)
-        else
-            FpsLabel.TextColor3 = Color3.fromRGB(220, 80, 100)
-        end
-    end
+		FpsLabel.Text = "FPS : " .. tostring(fps)
+		if fps >= 50 then
+			FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
+		elseif fps >= 30 then
+			FpsLabel.TextColor3 = Color3.fromRGB(250, 200, 90)
+		else
+			FpsLabel.TextColor3 = Color3.fromRGB(220, 80, 100)
+		end
+	end
 end)
 
 -- FLY SYSTEM (IKUT ARAH KAMERA)
 local function stopFly(silent)
-    local wasEnabled = FlyEnabled
-    FlyEnabled = false
+	local wasEnabled = FlyEnabled
+	FlyEnabled = false
 
-    if Connection then
-        Connection:Disconnect()
-        Connection = nil
-    end
+	if Connection then
+		Connection:Disconnect()
+		Connection = nil
+	end
 
-    if BV then BV:Destroy() BV = nil end
-    if BG then BG:Destroy() BG = nil end
+	if BV then pcall(function() BV:Destroy() end) BV = nil end
+	if BG then pcall(function() BG:Destroy() end) BG = nil end
 
-    FlyButton.Text = "FLY : OFF"
+	FlyButton.Text = "FLY : OFF"
 
-    if wasEnabled and not silent then
-        notify("ZENXHUB : FLY OFF", Color3.fromRGB(220, 80, 100))
-    end
+	if wasEnabled and not silent then
+		notify("ZENXHUB : FLY OFF", Color3.fromRGB(220, 80, 100))
+	end
 end
 
 local function startFly()
-    local char = Player.Character
-    if not char then return end
+	local char = Player.Character
+	if not char then return end
 
-    local root = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local hum = char:FindFirstChildOfClass("Humanoid")
 
-    if not root or not hum then return end
+	if not root or not hum then return end
 
-    stopFly(true)
-    FlyEnabled = true
+	stopFly(true)
+	FlyEnabled = true
 
-    BV = Instance.new("BodyVelocity")
-    BV.MaxForce = Vector3.new(1e9,1e9,1e9)
-    BV.Velocity = Vector3.zero
-    BV.Parent = root
+	BV = Instance.new("BodyVelocity")
+	BV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+	BV.Velocity = Vector3.zero
+	BV.Parent = root
 
-    BG = Instance.new("BodyGyro")
-    BG.MaxTorque = Vector3.new(1e9,1e9,1e9)
-    BG.P = 10000
-    BG.Parent = root
+	BG = Instance.new("BodyGyro")
+	BG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+	BG.P = 10000
+	BG.Parent = root
 
-    FlyButton.Text = "FLY : ON"
-    notify("ZENXHUB : FLY ON", Color3.fromRGB(120, 220, 140))
+	FlyButton.Text = "FLY : ON"
+	notify("ZENXHUB : FLY ON", Color3.fromRGB(120, 220, 140))
 
-    Connection = RunService.Heartbeat:Connect(function()
-        if not root.Parent then
-            stopFly(true)
-            return
-        end
+	Connection = RunService.Heartbeat:Connect(function()
+		if not root.Parent then
+			stopFly(true)
+			return
+		end
 
-        local cam = workspace.CurrentCamera
-        local move = hum.MoveDirection
+		local cam = workspace.CurrentCamera
+		local move = hum.MoveDirection
 
-        if move.Magnitude > 0 then
-            local verticalSpeed = cam.CFrame.LookVector.Y * FlySpeed
-            BV.Velocity = Vector3.new(
-                move.X * FlySpeed,
-                verticalSpeed,
-                move.Z * FlySpeed
-            )
-        else
-            BV.Velocity = Vector3.zero
-        end
+		if cam and move.Magnitude > 0 then
+			local verticalSpeed = cam.CFrame.LookVector.Y * FlySpeed
+			BV.Velocity = Vector3.new(
+				move.X * FlySpeed,
+				verticalSpeed,
+				move.Z * FlySpeed
+			)
+		else
+			BV.Velocity = Vector3.zero
+		end
 
-        BG.CFrame = cam.CFrame
-    end)
+		if cam then
+			BG.CFrame = cam.CFrame
+		end
+	end)
 end
 
 FlyButton.Activated:Connect(function()
-    if FlyEnabled then
-        stopFly(false)
-    else
-        startFly()
-    end
+	if FlyEnabled then
+		stopFly(false)
+	else
+		startFly()
+	end
 end)
 
--- SPEED CONTROL
+-- FLY SPEED CONTROL
 SpeedBox.FocusLost:Connect(function()
-    local value = tonumber(SpeedBox.Text)
+	local value = tonumber(SpeedBox.Text)
+	if value then
+		FlySpeed = math.clamp(value, 1, 300)
+	end
+	SpeedBox.Text = tostring(FlySpeed)
+end)
 
-    if value then
-        FlySpeed = math.clamp(value,1,300)
-    end
+-- WALK SPEED SYSTEM
+local function applyWalkSpeedToChar(char)
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
 
-    SpeedBox.Text = tostring(FlySpeed)
+	if WalkSpeedConn then
+		pcall(function() WalkSpeedConn:Disconnect() end)
+		WalkSpeedConn = nil
+	end
+
+	if WalkSpeedEnabled then
+		pcall(function()
+			if hum.WalkSpeed > 0 and hum.WalkSpeed ~= WalkSpeedValue then
+				DefaultWalkSpeed = hum.WalkSpeed
+			end
+			hum.WalkSpeed = WalkSpeedValue
+		end)
+		pcall(function()
+			WalkSpeedConn = hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+				if WalkSpeedEnabled and hum and hum.Parent and hum.WalkSpeed ~= WalkSpeedValue then
+					pcall(function() hum.WalkSpeed = WalkSpeedValue end)
+				end
+			end)
+		end)
+	else
+		pcall(function() hum.WalkSpeed = DefaultWalkSpeed end)
+	end
+end
+
+local function stopWalkSpeed(silent)
+	local wasEnabled = WalkSpeedEnabled
+	WalkSpeedEnabled = false
+
+	if WalkSpeedConn then
+		pcall(function() WalkSpeedConn:Disconnect() end)
+		WalkSpeedConn = nil
+	end
+
+	local char = Player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function() hum.WalkSpeed = DefaultWalkSpeed end)
+	end
+
+	WalkSpeedButton.Text = "WALK SPEED : OFF"
+
+	if wasEnabled and not silent then
+		notify("ZENXHUB : WALK SPEED OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startWalkSpeed()
+	stopWalkSpeed(true)
+	WalkSpeedEnabled = true
+	WalkSpeedButton.Text = "WALK SPEED : ON"
+	notify("ZENXHUB : WALK SPEED ON", Color3.fromRGB(120, 220, 140))
+
+	local char = Player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function()
+			if hum.WalkSpeed > 0 then
+				DefaultWalkSpeed = hum.WalkSpeed
+			end
+		end)
+	end
+
+	applyWalkSpeedToChar(char)
+end
+
+WalkSpeedButton.Activated:Connect(function()
+	if WalkSpeedEnabled then
+		stopWalkSpeed(false)
+	else
+		startWalkSpeed()
+	end
+end)
+
+WalkSpeedBox.FocusLost:Connect(function()
+	local value = tonumber(WalkSpeedBox.Text)
+	if value then
+		WalkSpeedValue = math.clamp(value, 1, 300)
+	end
+	WalkSpeedBox.Text = tostring(WalkSpeedValue)
+
+	if WalkSpeedEnabled then
+		applyWalkSpeedToChar(Player.Character)
+	end
 end)
 
 -- ANTI AFK SYSTEM (VIRTUAL USER + GERAKAN KAMERA HALUS)
 local function triggerAntiAfk()
-    pcall(function()
-        VirtualUser:CaptureController()
-        VirtualUser:ClickButton2(Vector2.new())
-    end)
+	pcall(function()
+		VirtualUser:CaptureController()
+		VirtualUser:ClickButton2(Vector2.new())
+	end)
 end
 
 local function smoothCamStep(yawDeg, steps, delaySec)
-    local cam = workspace.CurrentCamera
-    if not cam then return end
-    local perStep = math.rad(yawDeg / steps)
-    for _ = 1, steps do
-        if not AntiAfkEnabled then return end
-        cam = workspace.CurrentCamera
-        if cam then
-            cam.CFrame = cam.CFrame * CFrame.Angles(0, perStep, 0)
-        end
-        task.wait(delaySec)
-    end
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local perStep = math.rad(yawDeg / steps)
+	for _ = 1, steps do
+		if not AntiAfkEnabled then return end
+		cam = workspace.CurrentCamera
+		if cam then
+			pcall(function()
+				cam.CFrame = cam.CFrame * CFrame.Angles(0, perStep, 0)
+			end)
+		end
+		task.wait(delaySec)
+	end
 end
 
 local function stopAntiAfk(silent)
-    local wasEnabled = AntiAfkEnabled
-    AntiAfkEnabled = false
+	local wasEnabled = AntiAfkEnabled
+	AntiAfkEnabled = false
 
-    if AntiAfkConn then
-        AntiAfkConn:Disconnect()
-        AntiAfkConn = nil
-    end
+	if AntiAfkConn then
+		AntiAfkConn:Disconnect()
+		AntiAfkConn = nil
+	end
 
-    AntiAfkThread = nil
-    AntiAfkButton.Text = "ANTI AFK : OFF"
+	AntiAfkThread = nil
+	AntiAfkButton.Text = "ANTI AFK : OFF"
 
-    if wasEnabled and not silent then
-        notify("ZENXHUB : ANTI AFK OFF", Color3.fromRGB(220, 80, 100))
-    end
+	if wasEnabled and not silent then
+		notify("ZENXHUB : ANTI AFK OFF", Color3.fromRGB(220, 80, 100))
+	end
 end
 
 local function startAntiAfk()
-    stopAntiAfk(true)
-    AntiAfkEnabled = true
-    AntiAfkButton.Text = "ANTI AFK : ON"
-    notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
-    triggerAntiAfk()
+	stopAntiAfk(true)
+	AntiAfkEnabled = true
+	AntiAfkButton.Text = "ANTI AFK : ON"
+	notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
+	triggerAntiAfk()
 
-    AntiAfkConn = Player.Idled:Connect(function()
-        if AntiAfkEnabled then
-            triggerAntiAfk()
-        end
-    end)
+	AntiAfkConn = Player.Idled:Connect(function()
+		if AntiAfkEnabled then
+			triggerAntiAfk()
+		end
+	end)
 
-    local currentThread = coroutine.running()
-    AntiAfkThread = currentThread
+	local currentThread = coroutine.running()
+	AntiAfkThread = currentThread
 
-    task.spawn(function()
-        while AntiAfkEnabled and AntiAfkThread == currentThread do
-            task.wait(120)
-            if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
-            smoothCamStep(3, 15, 0.03)
-            if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
-            smoothCamStep(-3, 15, 0.03)
-            triggerAntiAfk()
-        end
-    end)
+	task.spawn(function()
+		while AntiAfkEnabled and AntiAfkThread == currentThread do
+			task.wait(120)
+			if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
+			smoothCamStep(3, 15, 0.03)
+			if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
+			smoothCamStep(-3, 15, 0.03)
+			triggerAntiAfk()
+		end
+	end)
 end
 
 AntiAfkButton.Activated:Connect(function()
-    if AntiAfkEnabled then
-        stopAntiAfk(false)
-    else
-        startAntiAfk()
-    end
+	if AntiAfkEnabled then
+		stopAntiAfk(false)
+	else
+		startAntiAfk()
+	end
 end)
 
 -- FPS BOOSTER + EFEK AGAK BURIK (SMOOTH & POTATO/RETRO)
 local function stopFpsBoost(silent)
-    local wasEnabled = FpsBoostEnabled
-    FpsBoostEnabled = false
-    SavedState.Objects = SavedState.Objects or {}
+	local wasEnabled = FpsBoostEnabled
+	FpsBoostEnabled = false
+	SavedState.Objects = SavedState.Objects or {}
 
-    for prop, val in pairs(SavedState.Lighting) do
-        pcall(function() Lighting[prop] = val end)
-    end
-    SavedState.Lighting = {}
+	for prop, val in pairs(SavedState.Lighting) do
+		pcall(function() Lighting[prop] = val end)
+	end
+	SavedState.Lighting = {}
 
-    local terrain = workspace:FindFirstChildOfClass("Terrain")
-    if terrain then
-        for prop, val in pairs(SavedState.Terrain) do
-            pcall(function() terrain[prop] = val end)
-        end
-    end
-    SavedState.Terrain = {}
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		for prop, val in pairs(SavedState.Terrain) do
+			pcall(function() terrain[prop] = val end)
+		end
+	end
+	SavedState.Terrain = {}
 
-    for obj, props in pairs(SavedState.Objects) do
-        if obj and obj.Parent then
-            for prop, val in pairs(props) do
-                pcall(function() obj[prop] = val end)
-            end
-        end
-    end
-    SavedState.Objects = {}
+	for obj, props in pairs(SavedState.Objects) do
+		if obj and obj.Parent then
+			for prop, val in pairs(props) do
+				pcall(function() obj[prop] = val end)
+			end
+		end
+	end
+	SavedState.Objects = {}
 
-    if SavedState.QualityLevel ~= nil then
-        pcall(function()
-            UserSettings().GameSettings.SavedQualityLevel = SavedState.QualityLevel
-        end)
-        SavedState.QualityLevel = nil
-    end
+	if SavedState.QualityLevel ~= nil then
+		pcall(function()
+			UserSettings().GameSettings.SavedQualityLevel = SavedState.QualityLevel
+		end)
+		SavedState.QualityLevel = nil
+	end
 
-    FpsButton.Text = "FPS BOOST : OFF"
+	FpsButton.Text = "FPS BOOST : OFF"
 
-    if wasEnabled and not silent then
-        notify("ZENXHUB : FPS BOOST OFF", Color3.fromRGB(220, 80, 100))
-    end
+	if wasEnabled and not silent then
+		notify("ZENXHUB : FPS BOOST OFF", Color3.fromRGB(220, 80, 100))
+	end
 end
 
 local function startFpsBoost()
-    stopFpsBoost(true)
-    FpsBoostEnabled = true
-    FpsButton.Text = "FPS BOOST : ON"
-    notify("ZENXHUB : FPS BOOST ON", Color3.fromRGB(120, 220, 140))
+	stopFpsBoost(true)
+	FpsBoostEnabled = true
+	FpsButton.Text = "FPS BOOST : ON"
+	notify("ZENXHUB : FPS BOOST ON", Color3.fromRGB(120, 220, 140))
 
-    pcall(function()
-        local gs = UserSettings().GameSettings
-        SavedState.QualityLevel = gs.SavedQualityLevel
-        gs.SavedQualityLevel = Enum.SavedQualityLevel.QualityLevel1
-    end)
+	pcall(function()
+		local gs = UserSettings().GameSettings
+		SavedState.QualityLevel = gs.SavedQualityLevel
+		gs.SavedQualityLevel = Enum.SavedQualityLevel.QualityLevel1
+	end)
 
-    pcall(function()
-        SavedState.Lighting.GlobalShadows = Lighting.GlobalShadows
-        Lighting.GlobalShadows = false
-    end)
-    pcall(function()
-        SavedState.Lighting.EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale
-        Lighting.EnvironmentSpecularScale = 0
-    end)
-    pcall(function()
-        SavedState.Lighting.EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale
-        Lighting.EnvironmentDiffuseScale = 0
-    end)
-    pcall(function()
-        SavedState.Lighting.Brightness = Lighting.Brightness
-        Lighting.Brightness = math.max(Lighting.Brightness, 1.5)
-    end)
+	pcall(function()
+		SavedState.Lighting.GlobalShadows = Lighting.GlobalShadows
+		Lighting.GlobalShadows = false
+	end)
+	pcall(function()
+		SavedState.Lighting.EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale
+		Lighting.EnvironmentSpecularScale = 0
+	end)
+	pcall(function()
+		SavedState.Lighting.EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale
+		Lighting.EnvironmentDiffuseScale = 0
+	end)
+	pcall(function()
+		SavedState.Lighting.Brightness = Lighting.Brightness
+		Lighting.Brightness = math.max(Lighting.Brightness, 1.5)
+	end)
 
-    for _, child in ipairs(Lighting:GetChildren()) do
-        if child:IsA("PostEffect") then
-            SavedState.Objects[child] = { Enabled = child.Enabled }
-            pcall(function() child.Enabled = false end)
-        end
-    end
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:IsA("PostEffect") then
+			SavedState.Objects[child] = { Enabled = child.Enabled }
+			pcall(function() child.Enabled = false end)
+		end
+	end
 
-    local terrain = workspace:FindFirstChildOfClass("Terrain")
-    if terrain then
-        for _, prop in ipairs({ "Decoration", "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance", "WaterTransparency" }) do
-            pcall(function()
-                SavedState.Terrain[prop] = terrain[prop]
-            end)
-        end
-        pcall(function() terrain.Decoration = false end)
-        pcall(function() terrain.WaterWaveSize = 0 end)
-        pcall(function() terrain.WaterWaveSpeed = 0 end)
-        pcall(function() terrain.WaterReflectance = 0 end)
-        pcall(function() terrain.WaterTransparency = 0.4 end)
-    end
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		for _, prop in ipairs({ "Decoration", "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance", "WaterTransparency" }) do
+			pcall(function()
+				SavedState.Terrain[prop] = terrain[prop]
+			end)
+		end
+		pcall(function() terrain.Decoration = false end)
+		pcall(function() terrain.WaterWaveSize = 0 end)
+		pcall(function() terrain.WaterWaveSpeed = 0 end)
+		pcall(function() terrain.WaterReflectance = 0 end)
+		pcall(function() terrain.WaterTransparency = 0.4 end)
+	end
 
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            local saved = {}
-            if obj:IsA("MeshPart") then
-                pcall(function()
-                    saved.TextureID = obj.TextureID
-                    obj.TextureID = ""
-                end)
-            end
-            pcall(function()
-                saved.Material = obj.Material
-                obj.Material = Enum.Material.SmoothPlastic
-            end)
-            pcall(function()
-                saved.CastShadow = obj.CastShadow
-                obj.CastShadow = false
-            end)
-            SavedState.Objects[obj] = saved
-        elseif obj:IsA("Decal") or obj:IsA("Texture") then
-            pcall(function()
-                SavedState.Objects[obj] = { Transparency = obj.Transparency }
-                obj.Transparency = 1
-            end)
-        elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
-            pcall(function()
-                SavedState.Objects[obj] = { Enabled = obj.Enabled }
-                obj.Enabled = false
-            end)
-        end
-    end
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			local saved = {}
+			if obj:IsA("MeshPart") then
+				pcall(function()
+					saved.TextureID = obj.TextureID
+					obj.TextureID = ""
+				end)
+			end
+			pcall(function()
+				saved.Material = obj.Material
+				obj.Material = Enum.Material.SmoothPlastic
+			end)
+			pcall(function()
+				saved.CastShadow = obj.CastShadow
+				obj.CastShadow = false
+			end)
+			SavedState.Objects[obj] = saved
+		elseif obj:IsA("Decal") or obj:IsA("Texture") then
+			pcall(function()
+				SavedState.Objects[obj] = { Transparency = obj.Transparency }
+				obj.Transparency = 1
+			end)
+		elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+			pcall(function()
+				SavedState.Objects[obj] = { Enabled = obj.Enabled }
+				obj.Enabled = false
+			end)
+		end
+	end
 end
 
 FpsButton.Activated:Connect(function()
-    if FpsBoostEnabled then
-        stopFpsBoost(false)
-    else
-        startFpsBoost()
-    end
+	if FpsBoostEnabled then
+		stopFpsBoost(false)
+	else
+		startFpsBoost()
+	end
 end)
 
--- KELUAR MENU SAJA (SEMBUNYIKAN MAIN, LOGO & FITUR TETAP ADA)
+-- KELUAR MENU SAJA
 MinimizeButton.Activated:Connect(function()
-    Main.Visible = false
+	Main.Visible = false
 end)
 
 -- OPEN / CLOSE MENU LEWAT LOGO
 Logo.Activated:Connect(function()
-    Main.Visible = not Main.Visible
+	Main.Visible = not Main.Visible
 end)
 
 -- CLOSE TOTAL ZENXHUB
 CloseButton.Activated:Connect(function()
-    if FpsConn then
-        FpsConn:Disconnect()
-        FpsConn = nil
-    end
-    stopFly(true)
-    stopAntiAfk(true)
-    stopFpsBoost(true)
-    GUI:Destroy()
+	if FpsConn then
+		pcall(function() FpsConn:Disconnect() end)
+		FpsConn = nil
+	end
+	stopFly(true)
+	stopWalkSpeed(true)
+	stopAntiAfk(true)
+	stopFpsBoost(true)
+	pcall(function() GUI:Destroy() end)
 end)
 
 -- RESPAWN
-Player.CharacterAdded:Connect(function()
-    stopFly(true)
-end)
-
-print("[ZENXHUB] Loaded!")
+Player.CharacterAdded:Connect(function(char)
+	stopFly(true)
+	pcall(function()
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.WalkSp
