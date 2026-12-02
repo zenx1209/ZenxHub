@@ -46,6 +46,7 @@ local SavedCanCollide = {}
 local AutoSummitEnabled = false
 local AutoSummitThread
 local StepDelay = 1.5
+local LastCpIndex = 0
 
 local RawSummitComponents = {
 	{-10751.810546875,-381.1889953613281,-2363.719970703125,-1,0,0,0,1,0,0,0,-1},
@@ -399,7 +400,7 @@ local FpsConn = RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- AUTO CP -> SUMMIT SYSTEM (URUTAN 26 TITIK LANGSUNG)
+-- AUTO CP -> SUMMIT SYSTEM (LANJUT DARI CP TERAKHIR SAAT DI-ON LAGI)
 local function collectMountainTargets()
 	return DefaultSummitWaypoints
 end
@@ -425,7 +426,7 @@ local function stopAutoSummit(silent)
 	AutoSummitThread = nil
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : OFF"
 	if wasEnabled and not silent then
-		notify("ZENXHUB : AUTO CP OFF", Color3.fromRGB(220, 80, 100))
+		notify("ZENXHUB : AUTO CP OFF (CP " .. tostring(LastCpIndex) .. ")", Color3.fromRGB(220, 80, 100))
 	end
 end
 
@@ -437,21 +438,29 @@ local function startAutoSummit()
 		return
 	end
 
+	if LastCpIndex >= #targets then
+		LastCpIndex = 0
+	end
+
+	local startIndex = math.clamp(LastCpIndex + 1, 1, #targets)
+
 	AutoSummitEnabled = true
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : ON"
-	notify("ZENXHUB : AUTO CP ON (" .. tostring(#targets) .. ")", Color3.fromRGB(120, 220, 140))
+	notify("ZENXHUB : AUTO CP ON (CP " .. tostring(startIndex) .. "/" .. tostring(#targets) .. ")", Color3.fromRGB(120, 220, 140))
 
 	local currentThread = coroutine.running()
 	AutoSummitThread = currentThread
 
 	task.spawn(function()
-		for i, cf in ipairs(targets) do
+		for i = startIndex, #targets do
 			if not (AutoSummitEnabled and AutoSummitThread == currentThread) then break end
-			teleportToCFrame(cf)
+			LastCpIndex = i
+			teleportToCFrame(targets[i])
 			AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (STOP)"
 			task.wait(StepDelay)
 		end
 		if AutoSummitEnabled and AutoSummitThread == currentThread then
+			LastCpIndex = 0
 			notify("ZENXHUB : SUMMIT SELESAI", Color3.fromRGB(120, 220, 140))
 			stopAutoSummit(true)
 		end
