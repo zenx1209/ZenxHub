@@ -20,6 +20,13 @@ local WalkSpeedValue = 16
 local DefaultWalkSpeed = 16
 local WalkSpeedConn
 
+local InfJumpEnabled = false
+local InfJumpConn
+
+local NoclipEnabled = false
+local NoclipConn
+local SavedCanCollide = {}
+
 local AntiAfkEnabled = false
 local AntiAfkConn
 local AntiAfkThread
@@ -42,19 +49,23 @@ GUI.Name = "ZENXHUB"
 GUI.ResetOnSpawn = false
 GUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 GUI.DisplayOrder = 9999
-GUI.Parent = playerGui
+pcall(function() GUI.Parent = playerGui end)
 
 local function corner(obj, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = obj
+	pcall(function()
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, radius)
+		c.Parent = obj
+	end)
 end
 
 local function outline(obj)
-	local s = Instance.new("UIStroke")
-	s.Color = Color3.fromRGB(160, 100, 255)
-	s.Thickness = 1.5
-	s.Parent = obj
+	pcall(function()
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.fromRGB(160, 100, 255)
+		s.Thickness = 1.5
+		s.Parent = obj
+	end)
 end
 
 -- NOTIFIKASI
@@ -72,49 +83,51 @@ NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 NotifLayout.Parent = NotifHolder
 
 local function notify(text, accentColor)
-	local card = Instance.new("Frame")
-	card.Size = UDim2.fromOffset(210, 34)
-	card.BackgroundColor3 = Color3.fromRGB(18, 14, 28)
-	card.BackgroundTransparency = 1
-	card.Parent = NotifHolder
-	corner(card, 8)
+	pcall(function()
+		local card = Instance.new("Frame")
+		card.Size = UDim2.fromOffset(210, 34)
+		card.BackgroundColor3 = Color3.fromRGB(18, 14, 28)
+		card.BackgroundTransparency = 1
+		card.Parent = NotifHolder
+		corner(card, 8)
 
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
-	stroke.Thickness = 1.4
-	stroke.Transparency = 1
-	stroke.Parent = card
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
+		stroke.Thickness = 1.4
+		stroke.Transparency = 1
+		stroke.Parent = card
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -14, 1, 0)
-	label.Position = UDim2.fromOffset(7, 0)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = card
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -14, 1, 0)
+		label.Position = UDim2.fromOffset(7, 0)
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 13
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Parent = card
 
-	local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
-	TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
-	TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
+		local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
+		TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
+		TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
 
-	task.delay(2.2, function()
-		if not card.Parent then return end
-		local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		local t1 = TweenService:Create(card, tweenInfoOut, { BackgroundTransparency = 1 })
-		local t2 = TweenService:Create(stroke, tweenInfoOut, { Transparency = 1 })
-		local t3 = TweenService:Create(label, tweenInfoOut, { TextTransparency = 1 })
-		t1:Play()
-		t2:Play()
-		t3:Play()
-		t1.Completed:Wait()
-		if card.Parent then
-			card:Destroy()
-		end
+		task.delay(2.2, function()
+			if not card.Parent then return end
+			local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			local t1 = TweenService:Create(card, tweenInfoOut, { BackgroundTransparency = 1 })
+			local t2 = TweenService:Create(stroke, tweenInfoOut, { Transparency = 1 })
+			local t3 = TweenService:Create(label, tweenInfoOut, { TextTransparency = 1 })
+			t1:Play()
+			t2:Play()
+			t3:Play()
+			t1.Completed:Wait()
+			if card.Parent then
+				card:Destroy()
+			end
+		end)
 	end)
 end
 
@@ -172,8 +185,8 @@ drag(Logo, Logo)
 -- MENU
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(250, 355)
-Main.Position = UDim2.new(0.5, -125, 0.16, 0)
+Main.Size = UDim2.fromOffset(250, 290)
+Main.Position = UDim2.new(0.5, -125, 0.18, 0)
 Main.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
 Main.Visible = true
 Main.Parent = GUI
@@ -217,92 +230,153 @@ CloseButton.TextSize = 17
 CloseButton.Parent = Main
 corner(CloseButton, 8)
 
+-- SCROLLABLE CONTENT HOLDER
+local ScrollHolder = Instance.new("ScrollingFrame")
+ScrollHolder.Name = "ScrollHolder"
+ScrollHolder.Size = UDim2.new(1, -12, 1, -44)
+ScrollHolder.Position = UDim2.fromOffset(6, 40)
+ScrollHolder.BackgroundTransparency = 1
+ScrollHolder.BorderSizePixel = 0
+ScrollHolder.ScrollBarThickness = 5
+ScrollHolder.ScrollBarImageColor3 = Color3.fromRGB(160, 100, 255)
+ScrollHolder.CanvasSize = UDim2.fromOffset(0, 420)
+ScrollHolder.ClipsDescendants = true
+ScrollHolder.Parent = Main
+
+local ScrollList = Instance.new("UIListLayout")
+ScrollList.Padding = UDim.new(0, 6)
+ScrollList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+ScrollList.SortOrder = Enum.SortOrder.LayoutOrder
+ScrollList.Parent = ScrollHolder
+
+local ScrollPadding = Instance.new("UIPadding")
+ScrollPadding.PaddingTop = UDim.new(0, 2)
+ScrollPadding.PaddingBottom = UDim.new(0, 10)
+ScrollPadding.PaddingLeft = UDim.new(0, 2)
+ScrollPadding.PaddingRight = UDim.new(0, 8)
+ScrollPadding.Parent = ScrollHolder
+
+local function refreshCanvas()
+	pcall(function()
+		local contentH = ScrollList.AbsoluteContentSize.Y + 18
+		ScrollHolder.CanvasSize = UDim2.fromOffset(0, math.max(contentH, 240))
+	end)
+end
+
+ScrollList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshCanvas)
+
 -- FPS COUNTER LABEL
 local FpsLabel = Instance.new("TextLabel")
 FpsLabel.Name = "FpsLabel"
-FpsLabel.Size = UDim2.new(1, -28, 0, 24)
-FpsLabel.Position = UDim2.fromOffset(14, 44)
+FpsLabel.LayoutOrder = 1
+FpsLabel.Size = UDim2.new(1, -8, 0, 24)
 FpsLabel.BackgroundColor3 = Color3.fromRGB(20, 16, 32)
 FpsLabel.Text = "FPS : --"
 FpsLabel.TextColor3 = Color3.fromRGB(120, 220, 140)
 FpsLabel.Font = Enum.Font.GothamBold
 FpsLabel.TextSize = 13
-FpsLabel.Parent = Main
+FpsLabel.Parent = ScrollHolder
 corner(FpsLabel, 6)
 
 -- FLY BUTTON
 local FlyButton = Instance.new("TextButton")
-FlyButton.Size = UDim2.new(1, -28, 0, 32)
-FlyButton.Position = UDim2.fromOffset(14, 74)
+FlyButton.LayoutOrder = 2
+FlyButton.Size = UDim2.new(1, -8, 0, 32)
 FlyButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 FlyButton.Text = "FLY : OFF"
 FlyButton.TextColor3 = Color3.new(1, 1, 1)
 FlyButton.Font = Enum.Font.GothamBold
 FlyButton.TextSize = 13
-FlyButton.Parent = Main
+FlyButton.Parent = ScrollHolder
 corner(FlyButton, 7)
 
 -- FLY SPEED
 local SpeedBox = Instance.new("TextBox")
-SpeedBox.Size = UDim2.new(1, -28, 0, 32)
-SpeedBox.Position = UDim2.fromOffset(14, 112)
+SpeedBox.LayoutOrder = 3
+SpeedBox.Size = UDim2.new(1, -8, 0, 32)
 SpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 SpeedBox.Text = "50"
 SpeedBox.PlaceholderText = "Fly Speed"
 SpeedBox.TextColor3 = Color3.new(1, 1, 1)
 SpeedBox.Font = Enum.Font.GothamBold
 SpeedBox.TextSize = 13
-SpeedBox.Parent = Main
+SpeedBox.Parent = ScrollHolder
 corner(SpeedBox, 7)
 
 -- WALK SPEED BUTTON
 local WalkSpeedButton = Instance.new("TextButton")
-WalkSpeedButton.Size = UDim2.new(1, -28, 0, 32)
-WalkSpeedButton.Position = UDim2.fromOffset(14, 150)
+WalkSpeedButton.LayoutOrder = 4
+WalkSpeedButton.Size = UDim2.new(1, -8, 0, 32)
 WalkSpeedButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 WalkSpeedButton.Text = "WALK SPEED : OFF"
 WalkSpeedButton.TextColor3 = Color3.new(1, 1, 1)
 WalkSpeedButton.Font = Enum.Font.GothamBold
 WalkSpeedButton.TextSize = 13
-WalkSpeedButton.Parent = Main
+WalkSpeedButton.Parent = ScrollHolder
 corner(WalkSpeedButton, 7)
 
 -- WALK SPEED BOX
 local WalkSpeedBox = Instance.new("TextBox")
-WalkSpeedBox.Size = UDim2.new(1, -28, 0, 32)
-WalkSpeedBox.Position = UDim2.fromOffset(14, 188)
+WalkSpeedBox.LayoutOrder = 5
+WalkSpeedBox.Size = UDim2.new(1, -8, 0, 32)
 WalkSpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 WalkSpeedBox.Text = "16"
 WalkSpeedBox.PlaceholderText = "Walk Speed"
 WalkSpeedBox.TextColor3 = Color3.new(1, 1, 1)
 WalkSpeedBox.Font = Enum.Font.GothamBold
 WalkSpeedBox.TextSize = 13
-WalkSpeedBox.Parent = Main
+WalkSpeedBox.Parent = ScrollHolder
 corner(WalkSpeedBox, 7)
+
+-- INFINITE JUMP BUTTON
+local InfJumpButton = Instance.new("TextButton")
+InfJumpButton.LayoutOrder = 6
+InfJumpButton.Size = UDim2.new(1, -8, 0, 32)
+InfJumpButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+InfJumpButton.Text = "INF JUMP : OFF"
+InfJumpButton.TextColor3 = Color3.new(1, 1, 1)
+InfJumpButton.Font = Enum.Font.GothamBold
+InfJumpButton.TextSize = 13
+InfJumpButton.Parent = ScrollHolder
+corner(InfJumpButton, 7)
+
+-- NOCLIP BUTTON
+local NoclipButton = Instance.new("TextButton")
+NoclipButton.LayoutOrder = 7
+NoclipButton.Size = UDim2.new(1, -8, 0, 32)
+NoclipButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+NoclipButton.Text = "NOCLIP : OFF"
+NoclipButton.TextColor3 = Color3.new(1, 1, 1)
+NoclipButton.Font = Enum.Font.GothamBold
+NoclipButton.TextSize = 13
+NoclipButton.Parent = ScrollHolder
+corner(NoclipButton, 7)
 
 -- ANTI AFK BUTTON
 local AntiAfkButton = Instance.new("TextButton")
-AntiAfkButton.Size = UDim2.new(1, -28, 0, 32)
-AntiAfkButton.Position = UDim2.fromOffset(14, 226)
+AntiAfkButton.LayoutOrder = 8
+AntiAfkButton.Size = UDim2.new(1, -8, 0, 32)
 AntiAfkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 AntiAfkButton.Text = "ANTI AFK : OFF"
 AntiAfkButton.TextColor3 = Color3.new(1, 1, 1)
 AntiAfkButton.Font = Enum.Font.GothamBold
 AntiAfkButton.TextSize = 13
-AntiAfkButton.Parent = Main
+AntiAfkButton.Parent = ScrollHolder
 corner(AntiAfkButton, 7)
 
 -- FPS BOOSTER + BURIK BUTTON
 local FpsButton = Instance.new("TextButton")
-FpsButton.Size = UDim2.new(1, -28, 0, 32)
-FpsButton.Position = UDim2.fromOffset(14, 264)
+FpsButton.LayoutOrder = 9
+FpsButton.Size = UDim2.new(1, -8, 0, 32)
 FpsButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 FpsButton.Text = "FPS BOOST : OFF"
 FpsButton.TextColor3 = Color3.new(1, 1, 1)
 FpsButton.Font = Enum.Font.GothamBold
 FpsButton.TextSize = 13
-FpsButton.Parent = Main
+FpsButton.Parent = ScrollHolder
 corner(FpsButton, 7)
+
+task.defer(refreshCanvas)
 
 -- REAL-TIME FPS COUNTER
 local frameCount = 0
@@ -506,6 +580,112 @@ WalkSpeedBox.FocusLost:Connect(function()
 
 	if WalkSpeedEnabled then
 		applyWalkSpeedToChar(Player.Character)
+	end
+end)
+
+-- INFINITE JUMP SYSTEM
+local function stopInfJump(silent)
+	local wasEnabled = InfJumpEnabled
+	InfJumpEnabled = false
+
+	if InfJumpConn then
+		pcall(function() InfJumpConn:Disconnect() end)
+		InfJumpConn = nil
+	end
+
+	InfJumpButton.Text = "INF JUMP : OFF"
+
+	if wasEnabled and not silent then
+		notify("ZENXHUB : INF JUMP OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startInfJump()
+	stopInfJump(true)
+	InfJumpEnabled = true
+	InfJumpButton.Text = "INF JUMP : ON"
+	notify("ZENXHUB : INF JUMP ON", Color3.fromRGB(120, 220, 140))
+
+	InfJumpConn = UserInputService.JumpRequest:Connect(function()
+		if not InfJumpEnabled then return end
+		local char = Player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Parent then
+			pcall(function()
+				hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			end)
+		end
+	end)
+end
+
+InfJumpButton.Activated:Connect(function()
+	if InfJumpEnabled then
+		stopInfJump(false)
+	else
+		startInfJump()
+	end
+end)
+
+-- NOCLIP SYSTEM
+local function restoreNoclipParts()
+	for part, oldCollide in pairs(SavedCanCollide) do
+		if part and part.Parent then
+			pcall(function()
+				part.CanCollide = oldCollide
+			end)
+		end
+	end
+	SavedCanCollide = {}
+end
+
+local function stopNoclip(silent)
+	local wasEnabled = NoclipEnabled
+	NoclipEnabled = false
+
+	if NoclipConn then
+		pcall(function() NoclipConn:Disconnect() end)
+		NoclipConn = nil
+	end
+
+	restoreNoclipParts()
+	NoclipButton.Text = "NOCLIP : OFF"
+
+	if wasEnabled and not silent then
+		notify("ZENXHUB : NOCLIP OFF", Color3.fromRGB(220, 80, 100))
+	end
+end
+
+local function startNoclip()
+	stopNoclip(true)
+	NoclipEnabled = true
+	NoclipButton.Text = "NOCLIP : ON"
+	notify("ZENXHUB : NOCLIP ON", Color3.fromRGB(120, 220, 140))
+
+	NoclipConn = RunService.Stepped:Connect(function()
+		if not NoclipEnabled then return end
+		local char = Player.Character
+		if not char then return end
+
+		for _, obj in ipairs(char:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				if SavedCanCollide[obj] == nil then
+					SavedCanCollide[obj] = obj.CanCollide
+				end
+				if obj.CanCollide then
+					pcall(function()
+						obj.CanCollide = false
+					end)
+				end
+			end
+		end
+	end)
+end
+
+NoclipButton.Activated:Connect(function()
+	if NoclipEnabled then
+		stopNoclip(false)
+	else
+		startNoclip()
 	end
 end)
 
@@ -736,6 +916,8 @@ CloseButton.Activated:Connect(function()
 	end
 	stopFly(true)
 	stopWalkSpeed(true)
+	stopInfJump(true)
+	stopNoclip(true)
 	stopAntiAfk(true)
 	stopFpsBoost(true)
 	pcall(function() GUI:Destroy() end)
@@ -744,6 +926,7 @@ end)
 -- RESPAWN
 Player.CharacterAdded:Connect(function(char)
 	stopFly(true)
+	SavedCanCollide = {}
 	pcall(function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if hum and hum.WalkSpeed > 0 then
@@ -756,4 +939,3 @@ Player.CharacterAdded:Connect(function(char)
 end)
 
 print("[ZENXHUB] Loaded!")
-
