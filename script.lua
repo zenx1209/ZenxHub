@@ -2,6 +2,8 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local TweenService = game:GetService("TweenService")
 
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
@@ -10,6 +12,10 @@ local FlyEnabled = false
 local FlySpeed = 50
 local Connection
 local BV, BG
+
+local AntiAfkEnabled = false
+local AntiAfkConn
+local AntiAfkThread
 
 local GUI = Instance.new("ScreenGui")
 GUI.Name = "ZENXHUB"
@@ -27,6 +33,67 @@ local function outline(obj)
     s.Color = Color3.fromRGB(160,100,255)
     s.Thickness = 1.5
     s.Parent = obj
+end
+
+-- NOTIFIKASI
+local NotifHolder = Instance.new("Frame")
+NotifHolder.Name = "NotifHolder"
+NotifHolder.Size = UDim2.fromOffset(220, 120)
+NotifHolder.Position = UDim2.new(1, -235, 1, -135)
+NotifHolder.BackgroundTransparency = 1
+NotifHolder.Parent = GUI
+
+local NotifLayout = Instance.new("UIListLayout")
+NotifLayout.Padding = UDim.new(0, 6)
+NotifLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+NotifLayout.Parent = NotifHolder
+
+local function notify(text, accentColor)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.fromOffset(210, 34)
+    card.BackgroundColor3 = Color3.fromRGB(18, 14, 28)
+    card.BackgroundTransparency = 1
+    card.Parent = NotifHolder
+    corner(card, 8)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = accentColor or Color3.fromRGB(160, 100, 255)
+    stroke.Thickness = 1.4
+    stroke.Transparency = 1
+    stroke.Parent = card
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -14, 1, 0)
+    label.Position = UDim2.fromOffset(7, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.TextTransparency = 1
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = card
+
+    local tweenInfoIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    TweenService:Create(card, tweenInfoIn, { BackgroundTransparency = 0.08 }):Play()
+    TweenService:Create(stroke, tweenInfoIn, { Transparency = 0 }):Play()
+    TweenService:Create(label, tweenInfoIn, { TextTransparency = 0 }):Play()
+
+    task.delay(2.2, function()
+        if not card.Parent then return end
+        local tweenInfoOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        local t1 = TweenService:Create(card, tweenInfoOut, { BackgroundTransparency = 1 })
+        local t2 = TweenService:Create(stroke, tweenInfoOut, { Transparency = 1 })
+        local t3 = TweenService:Create(label, tweenInfoOut, { TextTransparency = 1 })
+        t1:Play()
+        t2:Play()
+        t3:Play()
+        t1.Completed:Wait()
+        if card.Parent then
+            card:Destroy()
+        end
+    end)
 end
 
 -- DRAG
@@ -81,7 +148,7 @@ drag(Logo,Logo)
 
 -- MENU
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(250,180)
+Main.Size = UDim2.fromOffset(250,228)
 Main.Position = UDim2.new(0.5,-125,0.35,0)
 Main.BackgroundColor3 = Color3.fromRGB(8,8,8)
 Main.Parent = GUI
@@ -126,7 +193,7 @@ corner(FlyButton,7)
 -- SPEED
 local SpeedBox = Instance.new("TextBox")
 SpeedBox.Size = UDim2.new(1,-30,0,36)
-SpeedBox.Position = UDim2.fromOffset(15,105)
+SpeedBox.Position = UDim2.fromOffset(15,102)
 SpeedBox.BackgroundColor3 = Color3.fromRGB(35,35,35)
 SpeedBox.Text = "50"
 SpeedBox.PlaceholderText = "Fly Speed"
@@ -135,8 +202,20 @@ SpeedBox.Font = Enum.Font.GothamBold
 SpeedBox.Parent = Main
 corner(SpeedBox,7)
 
+-- ANTI AFK BUTTON
+local AntiAfkButton = Instance.new("TextButton")
+AntiAfkButton.Size = UDim2.new(1,-30,0,36)
+AntiAfkButton.Position = UDim2.fromOffset(15,149)
+AntiAfkButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+AntiAfkButton.Text = "ANTI AFK : OFF"
+AntiAfkButton.TextColor3 = Color3.new(1,1,1)
+AntiAfkButton.Font = Enum.Font.GothamBold
+AntiAfkButton.Parent = Main
+corner(AntiAfkButton,7)
+
 -- FLY SYSTEM (IKUT ARAH KAMERA)
-local function stopFly()
+local function stopFly(silent)
+    local wasEnabled = FlyEnabled
     FlyEnabled = false
 
     if Connection then
@@ -148,6 +227,10 @@ local function stopFly()
     if BG then BG:Destroy() BG = nil end
 
     FlyButton.Text = "FLY : OFF"
+
+    if wasEnabled and not silent then
+        notify("ZENXHUB : FLY OFF", Color3.fromRGB(220, 80, 100))
+    end
 end
 
 local function startFly()
@@ -159,7 +242,7 @@ local function startFly()
 
     if not root or not hum then return end
 
-    stopFly()
+    stopFly(true)
     FlyEnabled = true
 
     BV = Instance.new("BodyVelocity")
@@ -173,10 +256,11 @@ local function startFly()
     BG.Parent = root
 
     FlyButton.Text = "FLY : ON"
+    notify("ZENXHUB : FLY ON", Color3.fromRGB(120, 220, 140))
 
     Connection = RunService.Heartbeat:Connect(function()
         if not root.Parent then
-            stopFly()
+            stopFly(true)
             return
         end
 
@@ -200,7 +284,7 @@ end
 
 FlyButton.Activated:Connect(function()
     if FlyEnabled then
-        stopFly()
+        stopFly(false)
     else
         startFly()
     end
@@ -217,6 +301,81 @@ SpeedBox.FocusLost:Connect(function()
     SpeedBox.Text = tostring(FlySpeed)
 end)
 
+-- ANTI AFK SYSTEM (VIRTUAL USER + GERAKAN KAMERA HALUS)
+local function triggerAntiAfk()
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
+end
+
+local function smoothCamStep(yawDeg, steps, delaySec)
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local perStep = math.rad(yawDeg / steps)
+    for _ = 1, steps do
+        if not AntiAfkEnabled then return end
+        cam = workspace.CurrentCamera
+        if cam then
+            cam.CFrame = cam.CFrame * CFrame.Angles(0, perStep, 0)
+        end
+        task.wait(delaySec)
+    end
+end
+
+local function stopAntiAfk(silent)
+    local wasEnabled = AntiAfkEnabled
+    AntiAfkEnabled = false
+
+    if AntiAfkConn then
+        AntiAfkConn:Disconnect()
+        AntiAfkConn = nil
+    end
+
+    AntiAfkThread = nil
+    AntiAfkButton.Text = "ANTI AFK : OFF"
+
+    if wasEnabled and not silent then
+        notify("ZENXHUB : ANTI AFK OFF", Color3.fromRGB(220, 80, 100))
+    end
+end
+
+local function startAntiAfk()
+    stopAntiAfk(true)
+    AntiAfkEnabled = true
+    AntiAfkButton.Text = "ANTI AFK : ON"
+    notify("ZENXHUB : ANTI AFK ON", Color3.fromRGB(120, 220, 140))
+    triggerAntiAfk()
+
+    AntiAfkConn = Player.Idled:Connect(function()
+        if AntiAfkEnabled then
+            triggerAntiAfk()
+        end
+    end)
+
+    local currentThread = coroutine.running()
+    AntiAfkThread = currentThread
+
+    task.spawn(function()
+        while AntiAfkEnabled and AntiAfkThread == currentThread do
+            task.wait(120)
+            if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
+            smoothCamStep(3, 15, 0.03)
+            if not (AntiAfkEnabled and AntiAfkThread == currentThread) then break end
+            smoothCamStep(-3, 15, 0.03)
+            triggerAntiAfk()
+        end
+    end)
+end
+
+AntiAfkButton.Activated:Connect(function()
+    if AntiAfkEnabled then
+        stopAntiAfk(false)
+    else
+        startAntiAfk()
+    end
+end)
+
 -- OPEN / CLOSE MENU
 Logo.Activated:Connect(function()
     Main.Visible = not Main.Visible
@@ -224,11 +383,12 @@ end)
 
 -- CLOSE TOTAL ZENXHUB
 CloseButton.Activated:Connect(function()
-    stopFly()
+    stopFly(true)
+    stopAntiAfk(true)
     GUI:Destroy()
 end)
 
 -- RESPAWN
 Player.CharacterAdded:Connect(function()
-    stopFly()
+    stopFly(true)
 end)
