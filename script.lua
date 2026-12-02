@@ -746,4 +746,14 @@ Player.CharacterAdded:Connect(function(char)
 	stopFly(true)
 	pcall(function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum and hum.WalkSp
+		if hum and hum.WalkSpeed > 0 then
+			DefaultWalkSpeed = hum.WalkSpeed
+		end
+		if WalkSpeedEnabled then
+			applyWalkSpeedToChar(char)
+		end
+	end)
+end)
+
+print("[ZENXHUB] Loaded!")
+
