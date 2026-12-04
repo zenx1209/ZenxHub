@@ -105,6 +105,24 @@ local RawSummitComponents = {
 	{-6468,1283,-9740,1,0,0,0,1,0,0,0,1},
 }
 
+local function getSummitButtonText(index)
+	if index == 26 then
+		return "summit"
+	elseif index == 27 then
+		return "reset"
+	end
+	return "CP " .. tostring(index) .. "/25"
+end
+
+local function getSummitNotifText(index)
+	if index == 26 then
+		return "summit"
+	elseif index == 27 then
+		return "reset"
+	end
+	return "CP " .. tostring(index) .. "/25"
+end
+
 local DefaultSummitWaypoints = {}
 for _, comps in ipairs(RawSummitComponents) do
 	table.insert(DefaultSummitWaypoints, CFrame.new(unpack(comps)))
@@ -729,7 +747,7 @@ local function stopAutoSummit(silent)
 	syncLastCpToAvatar(targets)
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : OFF"
 	if wasEnabled and not silent then
-		notify("ZENXHUB : AUTO CP OFF (CP " .. tostring(LastCpIndex) .. ")", Color3.fromRGB(220, 80, 100))
+		notify("ZENXHUB : AUTO CP OFF (" .. getSummitNotifText(LastCpIndex) .. ")", Color3.fromRGB(220, 80, 100))
 	end
 end
 
@@ -760,7 +778,7 @@ local function startAutoSummit()
 	end
 	AutoSummitEnabled = true
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : ON"
-	notify("ZENXHUB : AUTO SUMMIT ON (CP " .. tostring(startIndex) .. "/25)", Color3.fromRGB(120, 220, 140))
+	notify("ZENXHUB : AUTO SUMMIT ON (" .. getSummitNotifText(startIndex) .. ")", Color3.fromRGB(120, 220, 140))
 	local currentThread = coroutine.running()
 	AutoSummitThread = currentThread
 	task.spawn(function()
@@ -770,7 +788,7 @@ local function startAutoSummit()
 				local root = getAvatarRoot()
 				if root then
 					LastCpIndex = i
-					AutoSummitButton.Text = "CP " .. tostring(i) .. "/25"
+					AutoSummitButton.Text = getSummitButtonText(i)
 					local ok = teleportToCFrame(targets[i], true)
 					if not ok or not AutoSummitEnabled or AutoSummitThread ~= currentThread then
 						break
