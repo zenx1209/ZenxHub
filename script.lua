@@ -760,7 +760,7 @@ local function startAutoSummit()
 	end
 	AutoSummitEnabled = true
 	AutoSummitButton.Text = "AUTO CP -> SUMMIT : ON"
-	notify("ZENXHUB : AUTO LOOP SUMMIT ON (CP " .. tostring(startIndex) .. "/" .. tostring(#targets) .. ")", Color3.fromRGB(120, 220, 140))
+	notify("ZENXHUB : AUTO SUMMIT ON (CP " .. tostring(startIndex) .. "/25)", Color3.fromRGB(120, 220, 140))
 	local currentThread = coroutine.running()
 	AutoSummitThread = currentThread
 	task.spawn(function()
@@ -770,7 +770,7 @@ local function startAutoSummit()
 				local root = getAvatarRoot()
 				if root then
 					LastCpIndex = i
-					AutoSummitButton.Text = "CP " .. tostring(i) .. "/" .. tostring(#targets) .. " (LOOP)"
+					AutoSummitButton.Text = "CP " .. tostring(i) .. "/25"
 					local ok = teleportToCFrame(targets[i], true)
 					if not ok or not AutoSummitEnabled or AutoSummitThread ~= currentThread then
 						break
@@ -786,8 +786,8 @@ local function startAutoSummit()
 			if AutoSummitEnabled and AutoSummitThread == currentThread then
 				LastCpIndex = 0
 				i = 1
-				AutoSummitButton.Text = "LOOP CP 1/" .. tostring(#targets) .. " (5s)"
-				notify("ZENXHUB : SUMMIT TERCAPAI - LOOP 5s KE CP 1", Color3.fromRGB(120, 220, 140))
+				AutoSummitButton.Text = "CP 1/25 (5s)"
+				notify("ZENXHUB : SUMMIT TERCAPAI - 5s KE CP 1", Color3.fromRGB(120, 220, 140))
 				task.wait(5)
 				if AutoSummitEnabled and AutoSummitThread == currentThread then
 					local root = getAvatarRoot()
